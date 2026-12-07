@@ -26,16 +26,30 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import AppSidebar from '@/components/AppSidebar.vue'
 import AppHeader from '@/components/AppHeader.vue'
+import { useScoresStore } from '@/stores/scores'
+import { useInstrumentsStore } from '@/stores/instruments'
 
 const sidebarOpen = ref(false)
 const route = useRoute()
+const scoresStore = useScoresStore()
+const instrumentsStore = useInstrumentsStore()
 
 // Always close the mobile drawer after navigating
 watch(() => route.path, () => { sidebarOpen.value = false })
+
+// Keep Firestore-backed data in sync while the app shell is mounted.
+onMounted(() => {
+  scoresStore.subscribe()
+  instrumentsStore.subscribe()
+})
+onBeforeUnmount(() => {
+  scoresStore.unsubscribe()
+  instrumentsStore.unsubscribe()
+})
 </script>
 
 <style scoped>

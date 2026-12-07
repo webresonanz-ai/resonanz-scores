@@ -71,22 +71,12 @@ service cloud.firestore {
       ];
     }
 
-    // Valid orchestral instrument names (must mirror src/data/instruments.js).
-    function instrumentNames() {
-      return [
-        'Piccolo', 'Flute', 'Oboe', 'English Horn', 'Clarinet',
-        'Bass Clarinet', 'Bassoon', 'Contrabassoon',
-        'Horn', 'Trumpet', 'Trombone', 'Bass Trombone', 'Tuba',
-        'Timpani', 'Snare Drum', 'Bass Drum', 'Cymbals', 'Glockenspiel',
-        'Xylophone', 'Vibraphone', 'Marimba', 'Triangle', 'Tambourine',
-        'Violin 1', 'Violin 2', 'Viola', 'Cello', 'Double Bass', 'Harp'
-      ];
-    }
-
+    // Instruments are managed dynamically (admins add/rename/remove them),
+    // so there is no fixed allow-list. Validate shape and bounds instead.
     function validInstruments(instruments) {
       return instruments is list
-          && instruments.size() <= 40
-          && instruments.hasOnly(instrumentNames());
+          && instruments.size() <= 80
+          && instruments.join(',').size() <= 4000;
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -178,6 +168,27 @@ service cloud.firestore {
 
       // Profile deletion is never allowed from the client.
       allow delete: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // /config/instruments
+    //
+    // Dynamic instrument catalog shared by the whole app. Any signed-in
+    // user can read it; only admins can update it.
+    // ─────────────────────────────────────────────────────────────────────
+    match /config/instruments {
+      allow read: if isAuth();
+
+      allow write: if isAdmin()
+                    && request.resource.data.keys().hasOnly(['sections', 'updatedAt', 'updatedBy'])
+                    && request.resource.data.sections is list
+                    && request.resource.data.sections.size() <= 50
+                    && (!request.resource.data.keys().hasAny(['updatedAt'])
+                        || request.resource.data.updatedAt is timestamp)
+                    && (!request.resource.data.keys().hasAny(['updatedBy'])
+                        || request.resource.data.updatedBy == null
+                        || (request.resource.data.updatedBy is string
+                            && request.resource.data.updatedBy.size() <= 128));
     }
 
     // ─────────────────────────────────────────────────────────────────────

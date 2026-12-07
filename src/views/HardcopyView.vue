@@ -8,7 +8,11 @@
     </div>
 
     <div style="animation: pageIn .4s cubic-bezier(.22,1,.36,1) .1s both;">
-      <ScoreTable :scores="store.hardcopyScores" @delete="store.deleteScore" />
+      <ScoreTable
+        :scores="store.hardcopyScores"
+        :loading="store.loading"
+        @delete="handleDelete"
+      />
     </div>
   </div>
 </template>
@@ -18,6 +22,14 @@ import { useScoresStore } from '@/stores/scores'
 import ScoreTable from '@/components/ScoreTable.vue'
 
 const store = useScoresStore()
+
+async function handleDelete(id) {
+  try {
+    await store.deleteScore(id)
+  } catch {
+    /* error is exposed on the store */
+  }
+}
 </script>
 
 <style scoped>

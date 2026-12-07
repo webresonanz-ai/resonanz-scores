@@ -105,6 +105,7 @@
     <div style="animation: pageIn .4s cubic-bezier(.22,1,.36,1) .18s both;">
       <ScoreTable
         :scores="filtered"
+        :loading="store.loading"
         manage
         @edit="openEdit"
         @delete="handleDelete"
@@ -195,20 +196,38 @@
                   <div v-if="form.group === 'Orchestra'" class="sm:col-span-2">
                     <div class="flex items-center justify-between mb-1.5">
                       <label :class="labelClass" class="mb-0">Instruments</label>
-                      <button
-                        v-if="form.instruments.length"
-                        type="button"
-                        class="text-xs text-luxury-warm-gray hover:text-red-400 transition-colors"
-                        @click="clearInstruments"
-                      >
-                        Clear all
-                      </button>
+                      <div class="flex items-center gap-3">
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-1 text-xs font-medium text-luxury-gold hover:text-luxury-gold-light transition-colors"
+                          @click="showInstrumentManager = true"
+                        >
+                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                          </svg>
+                          Manage
+                        </button>
+                        <button
+                          v-if="form.instruments.length"
+                          type="button"
+                          class="text-xs text-luxury-warm-gray hover:text-red-400 transition-colors"
+                          @click="clearInstruments"
+                        >
+                          Clear all
+                        </button>
+                      </div>
                     </div>
                     <p class="text-xs text-luxury-warm-gray mb-2">
                       {{ form.instruments.length }} selected · choose the instruments used in this piece
                     </p>
                     <div class="rounded-xl border border-white/8 bg-luxury-slate/30 p-3 space-y-3 max-h-64 overflow-y-auto">
-                      <div v-for="section in INSTRUMENT_SECTIONS" :key="section.id">
+                      <p
+                        v-if="instrumentsStore.sections.length === 0"
+                        class="text-xs text-luxury-warm-gray italic text-center py-2"
+                      >
+                        {{ instrumentsStore.loading ? 'Loading instruments…' : 'No instruments yet — use Manage to add or load defaults.' }}
+                      </p>
+                      <div v-for="section in instrumentsStore.sections" :key="section.id">
                         <div class="flex items-center justify-between mb-1.5">
                           <span class="text-[11px] font-semibold tracking-widest uppercase text-luxury-gold/80">{{ section.label }}</span>
                           <button
@@ -421,6 +440,15 @@
       </Transition>
     </Teleport>
 
+    <!-- Instrument manager -->
+    <InstrumentManager
+      :open="showInstrumentManager"
+      @close="showInstrumentManager = false"
+      @renamed="handleInstrumentRenamed"
+      @deleted="handleInstrumentDeleted"
+      @reset="handleInstrumentsReset"
+    />
+
     <!-- Toast -->
     <Transition name="toast">
       <div
@@ -441,11 +469,13 @@
 <script setup>
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useScoresStore } from '@/stores/scores'
+import { useInstrumentsStore } from '@/stores/instruments'
 import ScoreTable from '@/components/ScoreTable.vue'
+import InstrumentManager from '@/components/InstrumentManager.vue'
 import { preloadDriveAuth, uploadFileToDrive, getFileExtension, validateDriveFile } from '@/services/drive'
-import { INSTRUMENT_SECTIONS } from '@/data/instruments'
 
 const store = useScoresStore()
+const instrumentsStore = useInstrumentsStore()
 
 const query        = computed(() => store.searchQuery)
 const typeFilter   = ref('all')
@@ -453,6 +483,7 @@ const groupFilter  = ref('all')
 const statusFilter = ref('all')
 
 const showForm  = ref(false)
+const showInstrumentManager = ref(false)
 const editingId = ref(null)
 const errorMsg  = ref('')
 const titleInput = ref(null)
@@ -637,7 +668,12 @@ async function save() {
     notes: form.notes.trim(),
   }
 
-  payload.instruments = form.group === 'Orchestra' ? [...form.instruments] : []
+  if (form.group === 'Orchestra') {
+    const available = new Set(instrumentsStore.allInstruments)
+    payload.instruments = form.instruments.filter((name) => available.has(name))
+  } else {
+    payload.instruments = []
+  }
 
   if (form.type === 'hardcopy') {
     payload.location = form.location.trim()
@@ -672,10 +708,10 @@ async function save() {
     }
 
     if (editingId.value) {
-      store.updateScore(editingId.value, payload)
+      await store.updateScore(editingId.value, payload)
       showToast(didUpload ? 'Score updated & file uploaded' : 'Score updated')
     } else {
-      store.addScore(payload)
+      await store.addScore(payload)
       showToast(didUpload ? 'Score added & file uploaded' : 'Score added')
     }
     closeForm()
@@ -687,9 +723,26 @@ async function save() {
   }
 }
 
-function handleDelete(id) {
-  store.deleteScore(id)
-  showToast('Score deleted')
+async function handleDelete(id) {
+  try {
+    await store.deleteScore(id)
+    showToast('Score deleted')
+  } catch (err) {
+    showToast(err?.message || 'Failed to delete score')
+  }
+}
+
+function handleInstrumentRenamed({ oldName, newName }) {
+  form.instruments = form.instruments.map((name) => (name === oldName ? newName : name))
+}
+
+function handleInstrumentDeleted({ name }) {
+  form.instruments = form.instruments.filter((item) => item !== name)
+}
+
+function handleInstrumentsReset() {
+  const available = new Set(instrumentsStore.allInstruments)
+  form.instruments = form.instruments.filter((name) => available.has(name))
 }
 
 function showToast(message) {
@@ -699,7 +752,7 @@ function showToast(message) {
 }
 
 function onKeydown(e) {
-  if (e.key === 'Escape' && showForm.value) closeForm()
+  if (e.key === 'Escape' && showForm.value && !showInstrumentManager.value) closeForm()
 }
 
 watch(showForm, (open) => {

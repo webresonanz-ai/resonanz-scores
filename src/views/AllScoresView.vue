@@ -70,7 +70,11 @@
 
     <!-- Table -->
     <div style="animation: pageIn .4s cubic-bezier(.22,1,.36,1) .15s both;">
-      <ScoreTable :scores="store.filteredScores" @delete="store.deleteScore" />
+      <ScoreTable
+        :scores="store.filteredScores"
+        :loading="store.loading"
+        @delete="handleDelete"
+      />
     </div>
   </div>
 </template>
@@ -80,6 +84,14 @@ import { useScoresStore } from '@/stores/scores'
 import ScoreTable from '@/components/ScoreTable.vue'
 
 const store = useScoresStore()
+
+async function handleDelete(id) {
+  try {
+    await store.deleteScore(id)
+  } catch {
+    /* error is exposed on the store */
+  }
+}
 </script>
 
 <style scoped>

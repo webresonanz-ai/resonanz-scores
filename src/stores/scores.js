@@ -1,126 +1,148 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import {
+  collection,
+  onSnapshot,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  serverTimestamp,
+} from 'firebase/firestore'
+import { db } from '@/firebase/config'
+import { useAuthStore } from '@/stores/auth'
+
+const COLLECTION = 'scores'
+
+/** Convert a Firestore Timestamp / Date / number into milliseconds. */
+function toMillis(value) {
+  if (!value) return 0
+  if (typeof value.toMillis === 'function') return value.toMillis()
+  if (typeof value.seconds === 'number') return value.seconds * 1000
+  if (value instanceof Date) return value.getTime()
+  return 0
+}
 
 export const useScoresStore = defineStore('scores', () => {
-  const scores = ref([
-    {
-      id: 1,
-      title: 'Symphony No. 5 in C Minor',
-      composer: 'Ludwig van Beethoven',
-      group: 'Orchestra',
-      type: 'hardcopy',
-      status: 'archived',
-      location: 'Shelf A-12',
-      condition: 'good',
-      acquiredDate: '2024-03-15',
-      pages: 42,
-      notes: 'Original 1808 Breitkopf edition',
-      instruments: [
-        'Piccolo', 'Flute', 'Oboe', 'Clarinet', 'Bassoon',
-        'Horn', 'Trumpet', 'Trombone', 'Timpani',
-        'Violin 1', 'Violin 2', 'Viola', 'Cello', 'Double Bass'
-      ]
-    },
-    {
-      id: 2,
-      title: 'Clair de Lune',
-      composer: 'Claude Debussy',
-      group: 'Choir',
-      type: 'softcopy',
-      status: 'active',
-      fileFormat: 'PDF',
-      fileSize: '2.4 MB',
-      acquiredDate: '2024-06-22',
-      pages: 6,
-      notes: 'Urtext edition'
-    },
-    {
-      id: 3,
-      title: 'The Four Seasons - Winter',
-      composer: 'Antonio Vivaldi',
-      group: 'Orchestra',
-      type: 'hardcopy',
-      status: 'on_loan',
-      location: 'Shelf B-04',
-      condition: 'fair',
-      acquiredDate: '2023-11-08',
-      pages: 18,
-      notes: 'Loaned to Maria S. until March',
-      instruments: ['Violin 1', 'Violin 2', 'Viola', 'Cello', 'Double Bass']
-    },
-    {
-      id: 4,
-      title: 'Nocturne Op. 9 No. 2',
-      composer: 'Frédéric Chopin',
-      group: 'Choir',
-      type: 'softcopy',
-      status: 'active',
-      fileFormat: 'PDF',
-      fileSize: '1.8 MB',
-      acquiredDate: '2025-01-10',
-      pages: 4,
-      notes: 'Paderewski edition'
-    },
-    {
-      id: 5,
-      title: 'Brandenburg Concerto No. 3',
-      composer: 'Johann Sebastian Bach',
-      group: 'Orchestra',
-      type: 'hardcopy',
-      status: 'archived',
-      location: 'Shelf C-08',
-      condition: 'excellent',
-      acquiredDate: '2022-09-30',
-      pages: 28,
-      notes: 'Facsimile edition',
-      instruments: ['Violin 1', 'Violin 2', 'Viola', 'Cello', 'Double Bass']
-    }
-  ])
+  const scores = ref([])
+  const loading = ref(false)
+  const error = ref(null)
 
   const searchQuery = ref('')
   const filterType = ref('all')
   const filterStatus = ref('all')
 
+  let stopSnapshot = null
+
+  // ── Realtime subscription ────────────────────────────────────────────────
+
+  function subscribe() {
+    if (stopSnapshot) return
+    loading.value = true
+    error.value = null
+    stopSnapshot = onSnapshot(
+      collection(db, COLLECTION),
+      (snapshot) => {
+        const items = snapshot.docs.map((docSnap) => ({
+          id: docSnap.id,
+          ...docSnap.data(),
+        }))
+        // Newest first; fall back gracefully when createdAt is absent.
+        items.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
+        scores.value = items
+        loading.value = false
+      },
+      (err) => {
+        error.value = err
+        loading.value = false
+      },
+    )
+  }
+
+  function unsubscribe() {
+    if (stopSnapshot) {
+      stopSnapshot()
+      stopSnapshot = null
+    }
+    scores.value = []
+    loading.value = false
+  }
+
+  // ── Derived views ────────────────────────────────────────────────────────
+
   const filteredScores = computed(() => {
-    return scores.value.filter(score => {
-      const matchesSearch = 
-        score.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-        score.composer.toLowerCase().includes(searchQuery.value.toLowerCase())
+    const q = searchQuery.value.trim().toLowerCase()
+    return scores.value.filter((score) => {
+      const title = (score.title ?? '').toLowerCase()
+      const composer = (score.composer ?? '').toLowerCase()
+      const matchesSearch = !q || title.includes(q) || composer.includes(q)
       const matchesType = filterType.value === 'all' || score.type === filterType.value
       const matchesStatus = filterStatus.value === 'all' || score.status === filterStatus.value
       return matchesSearch && matchesType && matchesStatus
     })
   })
 
-  const hardcopyScores = computed(() => scores.value.filter(s => s.type === 'hardcopy'))
-  const softcopyScores = computed(() => scores.value.filter(s => s.type === 'softcopy'))
+  const hardcopyScores = computed(() => scores.value.filter((s) => s.type === 'hardcopy'))
+  const softcopyScores = computed(() => scores.value.filter((s) => s.type === 'softcopy'))
 
   const stats = computed(() => ({
     total: scores.value.length,
     hardcopy: hardcopyScores.value.length,
     softcopy: softcopyScores.value.length,
-    onLoan: scores.value.filter(s => s.status === 'on_loan').length
+    onLoan: scores.value.filter((s) => s.status === 'on_loan').length,
   }))
 
-  function addScore(score) {
-    const id = Math.max(...scores.value.map(s => s.id), 0) + 1
-    scores.value.push({ ...score, id })
-    return id
-  }
+  // ── CRUD ─────────────────────────────────────────────────────────────────
 
-  function updateScore(id, patch) {
-    const index = scores.value.findIndex(s => s.id === id)
-    if (index !== -1) {
-      scores.value[index] = { ...scores.value[index], ...patch, id }
+  async function addScore(score) {
+    const authStore = useAuthStore()
+    if (!authStore.user) throw new Error('You must be signed in to add a score.')
+
+    const payload = { ...score }
+    delete payload.id
+    delete payload.createdBy
+    delete payload.createdAt
+    delete payload.updatedAt
+    payload.createdBy = authStore.user.uid
+    payload.createdAt = serverTimestamp()
+    payload.updatedAt = serverTimestamp()
+
+    try {
+      const ref_ = await addDoc(collection(db, COLLECTION), payload)
+      return ref_.id
+    } catch (err) {
+      error.value = err
+      throw err
     }
   }
 
-  function deleteScore(id) {
-    scores.value = scores.value.filter(s => s.id !== id)
+  async function updateScore(id, patch) {
+    const payload = { ...patch }
+    delete payload.id
+    delete payload.createdBy
+    delete payload.createdAt
+    payload.updatedAt = serverTimestamp()
+    try {
+      await updateDoc(doc(db, COLLECTION, id), payload)
+    } catch (err) {
+      error.value = err
+      throw err
+    }
+  }
+
+  async function deleteScore(id) {
+    try {
+      await deleteDoc(doc(db, COLLECTION, id))
+    } catch (err) {
+      error.value = err
+      throw err
+    }
   }
 
   return {
     scores,
+    loading,
+    error,
     searchQuery,
     filterType,
     filterStatus,
@@ -128,8 +150,10 @@ export const useScoresStore = defineStore('scores', () => {
     hardcopyScores,
     softcopyScores,
     stats,
+    subscribe,
+    unsubscribe,
     addScore,
     updateScore,
-    deleteScore
+    deleteScore,
   }
 })

@@ -38,7 +38,11 @@
           </svg>
         </RouterLink>
       </div>
-      <ScoreTable :scores="store.scores.slice(0, 5)" @delete="store.deleteScore" />
+      <ScoreTable
+        :scores="store.scores.slice(0, 5)"
+        :loading="store.loading"
+        @delete="handleDelete"
+      />
     </div>
   </div>
 </template>
@@ -50,6 +54,14 @@ import StatCard from '@/components/StatCard.vue'
 import ScoreTable from '@/components/ScoreTable.vue'
 
 const store = useScoresStore()
+
+async function handleDelete(id) {
+  try {
+    await store.deleteScore(id)
+  } catch {
+    /* error is exposed on the store */
+  }
+}
 
 const IconTotal = {
   template: `<svg class="w-5 h-5 text-luxury-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">

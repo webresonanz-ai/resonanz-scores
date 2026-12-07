@@ -26,6 +26,7 @@
               </svg>
             </button>
             <button
+              v-if="auth.isAdmin"
               class="p-2 rounded-lg text-luxury-warm-gray hover:text-red-400 hover:bg-red-400/10 transition-all duration-200 active:scale-90"
               :class="{ 'text-red-400 bg-red-400/10 scale-110': confirmingId === score.id }"
               :aria-label="confirmingId === score.id ? 'Confirm delete' : `Delete ${score.title}`"
@@ -76,7 +77,15 @@
         </div>
       </li>
 
-      <li v-if="scores.length === 0" class="px-5 py-14 text-center">
+      <li v-if="loading && scores.length === 0" class="px-5 py-14 text-center">
+        <svg class="w-7 h-7 text-luxury-gold/60 mx-auto mb-3 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+        </svg>
+        <p class="text-sm text-luxury-warm-gray">Loading scores…</p>
+      </li>
+
+      <li v-else-if="scores.length === 0" class="px-5 py-14 text-center">
         <svg class="w-10 h-10 text-luxury-warm-gray/30 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
         </svg>
@@ -170,6 +179,7 @@
                   </svg>
                 </button>
                 <button
+                  v-if="auth.isAdmin"
                   class="p-2 rounded-lg text-luxury-warm-gray hover:text-red-400 hover:bg-red-400/10 transition-all duration-200 active:scale-90"
                   :class="{ 'scale-110 text-red-400 bg-red-400/10': confirmingId === score.id }"
                   :title="confirmingId === score.id ? 'Click again to confirm' : 'Delete'"
@@ -184,7 +194,17 @@
             </td>
           </tr>
 
-          <tr v-if="scores.length === 0">
+          <tr v-if="loading && scores.length === 0">
+            <td colspan="8" class="px-5 py-16 text-center">
+              <svg class="w-7 h-7 text-luxury-gold/60 mx-auto mb-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+              </svg>
+              <p class="text-sm text-luxury-warm-gray">Loading scores…</p>
+            </td>
+          </tr>
+
+          <tr v-else-if="scores.length === 0">
             <td colspan="8" class="px-5 py-16 text-center">
               <div style="animation: scaleIn .4s ease both;">
                 <svg class="w-10 h-10 text-luxury-warm-gray/30 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -203,13 +223,17 @@
 <script setup>
 import { ref } from 'vue'
 import ScoreTypeBadge from './ScoreTypeBadge.vue'
+import { useAuthStore } from '@/stores/auth'
 
 defineProps({
   scores: { type: Array, required: true },
   manage: { type: Boolean, default: false },
+  loading: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['delete', 'edit'])
+
+const auth = useAuthStore()
 
 const confirmingId = ref(null)
 let confirmTimer = null
