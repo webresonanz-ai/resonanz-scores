@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-luxury-black flex items-center justify-center p-4 relative overflow-hidden">
+  <div class="min-h-screen bg-luxury-black flex items-start sm:items-center justify-center p-4 sm:p-6 py-8 relative overflow-hidden">
 
     <!-- Ambient background -->
     <div class="absolute inset-0 pointer-events-none">
@@ -11,7 +11,7 @@
 
     <!-- Card -->
     <div
-      class="glass-panel rounded-2xl w-full max-w-md p-8 relative z-10"
+      class="glass-panel rounded-2xl w-full max-w-md p-6 sm:p-8 relative z-10"
       style="animation: pageIn .5s cubic-bezier(.22,1,.36,1) both; box-shadow: 0 32px 64px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04);"
     >
       <!-- Logo -->
@@ -61,8 +61,9 @@
               v-model="displayName"
               type="text"
               required
+              autocomplete="name"
               placeholder="Your name"
-              class="w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-4 py-2.5 pl-10 text-sm text-luxury-cream placeholder-luxury-warm-gray/50 transition-all duration-200 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80"
+              class="w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-4 py-3 sm:py-2.5 pl-10 text-base sm:text-sm text-luxury-cream placeholder-luxury-warm-gray/50 transition-all duration-200 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80"
             />
             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-luxury-warm-gray/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
@@ -78,8 +79,9 @@
               v-model="email"
               type="email"
               required
+              autocomplete="email"
               placeholder="you@example.com"
-              class="w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-4 py-2.5 pl-10 text-sm text-luxury-cream placeholder-luxury-warm-gray/50 transition-all duration-200 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80"
+              class="w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-4 py-3 sm:py-2.5 pl-10 text-base sm:text-sm text-luxury-cream placeholder-luxury-warm-gray/50 transition-all duration-200 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80"
             />
             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-luxury-warm-gray/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
@@ -96,8 +98,9 @@
               :type="showPassword ? 'text' : 'password'"
               required
               minlength="6"
+              autocomplete="new-password"
               placeholder="Min. 6 characters"
-              class="w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-4 py-2.5 pl-10 pr-10 text-sm text-luxury-cream placeholder-luxury-warm-gray/50 transition-all duration-200 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80"
+              class="w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-4 py-3 sm:py-2.5 pl-10 pr-10 text-base sm:text-sm text-luxury-cream placeholder-luxury-warm-gray/50 transition-all duration-200 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80"
             />
             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-luxury-warm-gray/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
@@ -105,6 +108,7 @@
             <button
               type="button"
               class="absolute right-3 top-1/2 -translate-y-1/2 text-luxury-warm-gray/60 hover:text-luxury-warm-gray transition-colors"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
               @click="showPassword = !showPassword"
             >
               <svg v-if="!showPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -134,8 +138,9 @@
               v-model="confirmPassword"
               :type="showPassword ? 'text' : 'password'"
               required
+              autocomplete="new-password"
               placeholder="Re-enter password"
-              class="w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-4 py-2.5 pl-10 text-sm text-luxury-cream placeholder-luxury-warm-gray/50 transition-all duration-200 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80"
+              class="w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-4 py-3 sm:py-2.5 pl-10 text-base sm:text-sm text-luxury-cream placeholder-luxury-warm-gray/50 transition-all duration-200 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80"
               :class="{ 'border-red-500/40': confirmPassword && password !== confirmPassword }"
             />
             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-luxury-warm-gray/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -151,7 +156,7 @@
         <button
           type="submit"
           :disabled="loading || (confirmPassword && password !== confirmPassword)"
-          class="w-full gold-gradient text-luxury-black font-semibold py-2.5 rounded-xl transition-all duration-200 hover:opacity-90 hover:shadow-lg active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+          class="w-full gold-gradient text-luxury-black font-semibold py-3 sm:py-2.5 rounded-xl transition-all duration-200 hover:opacity-90 hover:shadow-lg active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed mt-2"
           style="box-shadow: 0 4px 20px rgba(201,169,110,.2);"
         >
           <span v-if="!loading">Create Account</span>
@@ -174,8 +179,9 @@
 
       <!-- Google -->
       <button
+        type="button"
         :disabled="loading"
-        class="w-full flex items-center justify-center gap-3 bg-luxury-slate/60 hover:bg-luxury-slate border border-white/8 hover:border-white/15 text-luxury-cream py-2.5 rounded-xl transition-all duration-200 active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+        class="w-full flex items-center justify-center gap-3 bg-luxury-slate/60 hover:bg-luxury-slate border border-white/8 hover:border-white/15 text-luxury-cream py-3 sm:py-2.5 rounded-xl transition-all duration-200 active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
         @click="handleGoogle"
       >
         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">

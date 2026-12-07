@@ -7,13 +7,13 @@
     ></div>
 
     <!-- Sidebar -->
-    <AppSidebar />
+    <AppSidebar v-model:open="sidebarOpen" />
 
     <!-- Main content area -->
     <div class="flex-1 flex flex-col min-w-0 relative z-10">
-      <AppHeader />
+      <AppHeader :sidebar-open="sidebarOpen" @toggle-sidebar="sidebarOpen = !sidebarOpen" />
 
-      <main class="flex-1 p-4 md:p-6 lg:p-8 overflow-auto">
+      <main class="flex-1 w-full p-4 sm:p-5 md:p-6 lg:p-8 overflow-y-auto overflow-x-hidden">
         <!-- Route transition -->
         <RouterView v-slot="{ Component }">
           <Transition name="route" mode="out-in">
@@ -26,8 +26,16 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import AppSidebar from '@/components/AppSidebar.vue'
 import AppHeader from '@/components/AppHeader.vue'
+
+const sidebarOpen = ref(false)
+const route = useRoute()
+
+// Always close the mobile drawer after navigating
+watch(() => route.path, () => { sidebarOpen.value = false })
 </script>
 
 <style scoped>

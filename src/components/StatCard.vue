@@ -1,6 +1,6 @@
 <template>
   <div
-    class="glass-panel rounded-xl p-5 cursor-default relative overflow-hidden transition-all duration-300 group"
+    class="glass-panel rounded-xl p-4 sm:p-5 cursor-default relative overflow-hidden transition-all duration-300 group"
     :class="accent ? 'border-luxury-gold/15' : ''"
     :style="cardStyle"
     @mouseenter="onEnter"
@@ -20,11 +20,11 @@
       style="background: linear-gradient(105deg, transparent 40%, rgba(201,169,110,.07) 50%, transparent 60%); background-size: 200% 100%;"
     ></div>
 
-    <div class="flex items-start justify-between relative z-10">
-      <div>
-        <p class="text-xs text-luxury-warm-gray font-medium tracking-widest uppercase">{{ label }}</p>
+    <div class="flex items-start justify-between gap-3 relative z-10">
+      <div class="min-w-0">
+        <p class="text-xs text-luxury-warm-gray font-medium tracking-widest uppercase truncate">{{ label }}</p>
         <p
-          class="text-3xl font-display font-semibold mt-2 transition-all duration-300"
+          class="text-2xl sm:text-3xl font-display font-semibold mt-2 transition-all duration-300"
           :class="accent ? 'gradient-text' : 'text-luxury-cream'"
           style="animation: countUp .5s cubic-bezier(.22,1,.36,1) both;"
           :style="{ animationDelay: (delay || 0) + 'ms' }"

@@ -1,10 +1,12 @@
 <template>
   <aside
-    class="fixed inset-y-0 left-0 z-50 w-64 glass-panel border-r border-white/5 transform transition-transform duration-300 lg:relative lg:translate-x-0 flex flex-col"
-    :class="sidebarOpen ? 'translate-x-0 shadow-2xl shadow-black/60' : '-translate-x-full'"
+    id="app-sidebar"
+    class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] glass-panel border-r border-white/5 transform transition-transform duration-300 lg:relative lg:w-64 lg:translate-x-0 flex flex-col"
+    :class="open ? 'translate-x-0 shadow-2xl shadow-black/60' : '-translate-x-full'"
+    aria-label="Main navigation"
   >
     <!-- Logo -->
-    <div class="p-6 border-b border-white/5 relative overflow-hidden">
+    <div class="p-5 sm:p-6 border-b border-white/5 relative overflow-hidden shrink-0">
       <!-- Subtle animated background -->
       <div
         class="absolute inset-0 opacity-30"
@@ -31,7 +33,7 @@
     </div>
 
     <!-- Navigation -->
-    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+    <nav class="flex-1 p-3 sm:p-4 space-y-1 overflow-y-auto">
       <RouterLink
         v-for="(item, index) in navItems"
         :key="item.name"
@@ -42,9 +44,10 @@
             ? 'bg-luxury-gold/10 text-luxury-gold border border-luxury-gold/20 shadow-sm shadow-luxury-gold/5'
             : 'text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 border border-transparent'
         ]"
+        :aria-current="$route.name === item.name ? 'page' : undefined"
         style="animation: slideInLeft .4s cubic-bezier(.22,1,.36,1) both;"
         :style="{ animationDelay: (index * 60 + 200) + 'ms' }"
-        @click="sidebarOpen = false"
+        @click="close"
       >
         <!-- Active pulse ring -->
         <div
@@ -78,7 +81,7 @@
     </nav>
 
     <!-- Footer storage widget -->
-    <div class="p-4 border-t border-white/5">
+    <div class="p-3 sm:p-4 border-t border-white/5 shrink-0">
       <div
         class="glass-panel rounded-xl p-4 relative overflow-hidden shimmer"
         style="animation: slideInLeft .4s cubic-bezier(.22,1,.36,1) .6s both;"
@@ -100,17 +103,22 @@
   <!-- Mobile overlay -->
   <Transition name="overlay">
     <div
-      v-if="sidebarOpen"
+      v-if="open"
       class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
-      @click="sidebarOpen = false"
+      @click="close"
     ></div>
   </Transition>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+defineProps({
+  open: { type: Boolean, default: false },
+})
+const emit = defineEmits(['update:open'])
 
-const sidebarOpen = ref(false)
+function close() {
+  emit('update:open', false)
+}
 
 // Icon components (defined first)
 const IconDashboard = {
@@ -140,8 +148,10 @@ const IconFile = {
 
 // Nav items (references icons defined above)
 const navItems = [
-  { name: 'dashboard',  label: 'Dashboard',  path: '/',       icon: IconDashboard },
-  { name: 'all-scores', label: 'All Scores', path: '/scores', icon: IconMusic },
+  { name: 'dashboard',  label: 'Dashboard',  path: '/',         icon: IconDashboard },
+  { name: 'all-scores', label: 'All Scores', path: '/scores',   icon: IconMusic },
+  { name: 'hardcopy',   label: 'Hardcopy',   path: '/hardcopy', icon: IconBook },
+  { name: 'softcopy',   label: 'Softcopy',   path: '/softcopy', icon: IconFile },
 ]
 </script>
 

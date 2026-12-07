@@ -14,10 +14,18 @@
 
 @layer base {
   *, *::before, *::after { box-sizing: border-box; }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-luxury-black text-luxury-cream font-body antialiased;
+    min-height: 100dvh;
+    line-height: 1.5;
     overflow-x: hidden;
   }
+  ::selection { background: rgba(201,169,110,.30); color: #f5f0e8; }
   ::-webkit-scrollbar              { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track        { background: #0a0a0a; }
   ::-webkit-scrollbar-thumb        { background: #2a2a2a; border-radius: 3px; }
@@ -104,4 +112,27 @@
 @keyframes borderGlow {
   0%, 100% { border-color: rgba(201,169,110,.2); }
   50%       { border-color: rgba(201,169,110,.5); }
+}
+
+/* Respect users who prefer fewer animations */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+  html { scroll-behavior: auto; }
+}
+
+/* Utility: respect device safe areas (notches, gesture bar) */
+@layer utilities {
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .px-safe {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
 }

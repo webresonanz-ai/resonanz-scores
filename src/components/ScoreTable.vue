@@ -1,14 +1,69 @@
 <template>
   <div class="glass-panel rounded-xl overflow-hidden" style="animation: scaleIn .4s cubic-bezier(.22,1,.36,1) both;">
-    <div class="overflow-x-auto">
+    <!-- ── Mobile card list ───────────────────────────────────────────── -->
+    <ul class="md:hidden divide-y divide-white/5">
+      <li
+        v-for="(score, index) in scores"
+        :key="score.id"
+        class="p-4"
+        style="animation: rowIn .35s cubic-bezier(.22,1,.36,1) both;"
+        :style="{ animationDelay: index * 50 + 'ms' }"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-luxury-cream break-words">{{ score.title }}</p>
+            <p class="text-sm text-luxury-warm-gray break-words mt-0.5">{{ score.composer }}</p>
+          </div>
+          <button
+            class="shrink-0 p-2 rounded-lg text-luxury-warm-gray hover:text-red-400 hover:bg-red-400/10 transition-all duration-200 active:scale-90"
+            :class="{ 'text-red-400 bg-red-400/10 scale-110': confirmingId === score.id }"
+            :aria-label="confirmingId === score.id ? 'Confirm delete' : `Delete ${score.title}`"
+            @click="handleDelete(score.id)"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <ScoreTypeBadge :type="score.type" />
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border" :class="statusClass(score.status)">
+            <span class="w-1.5 h-1.5 rounded-full" :class="statusDot(score.status)"></span>
+            {{ statusLabel(score.status) }}
+          </span>
+          <span class="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs text-luxury-warm-gray">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            {{ score.type === 'hardcopy' ? score.location : score.fileFormat }}
+          </span>
+          <span class="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs text-luxury-warm-gray">
+            {{ score.pages }} pages
+          </span>
+        </div>
+      </li>
+
+      <li v-if="scores.length === 0" class="px-5 py-14 text-center">
+        <svg class="w-10 h-10 text-luxury-warm-gray/30 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+        </svg>
+        <p class="text-sm text-luxury-warm-gray">No scores found matching your criteria.</p>
+      </li>
+    </ul>
+
+    <!-- ── Desktop table ──────────────────────────────────────────────── -->
+    <div class="hidden md:block overflow-x-auto">
       <table class="w-full">
         <thead>
           <tr class="border-b border-white/5">
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider">Title</th>
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider">Composer</th>
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider">Type</th>
-            <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider hidden md:table-cell">Location / Format</th>
-            <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider hidden lg:table-cell">Pages</th>
+            <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider hidden lg:table-cell">Status</th>
+            <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider hidden lg:table-cell">Location / Format</th>
+            <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider hidden xl:table-cell">Pages</th>
             <th class="text-right px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider">Actions</th>
           </tr>
         </thead>
@@ -33,19 +88,26 @@
             <td class="px-5 py-4">
               <ScoreTypeBadge :type="score.type" />
             </td>
-            <td class="px-5 py-4 hidden md:table-cell">
+            <td class="px-5 py-4 hidden lg:table-cell">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border" :class="statusClass(score.status)">
+                <span class="w-1.5 h-1.5 rounded-full" :class="statusDot(score.status)"></span>
+                {{ statusLabel(score.status) }}
+              </span>
+            </td>
+            <td class="px-5 py-4 hidden lg:table-cell">
               <p class="text-sm text-luxury-warm-gray">
                 {{ score.type === 'hardcopy' ? score.location : score.fileFormat }}
               </p>
             </td>
-            <td class="px-5 py-4 hidden lg:table-cell">
+            <td class="px-5 py-4 hidden xl:table-cell">
               <p class="text-sm text-luxury-warm-gray">{{ score.pages }}</p>
             </td>
             <td class="px-5 py-4 text-right">
               <button
                 class="p-2 rounded-lg text-luxury-warm-gray hover:text-red-400 hover:bg-red-400/10 transition-all duration-200 active:scale-90"
-                :class="{ 'scale-110': confirmingId === score.id }"
+                :class="{ 'scale-110 text-red-400 bg-red-400/10': confirmingId === score.id }"
                 :title="confirmingId === score.id ? 'Click again to confirm' : 'Delete'"
+                :aria-label="confirmingId === score.id ? 'Confirm delete' : `Delete ${score.title}`"
                 @click="handleDelete(score.id)"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -56,7 +118,7 @@
           </tr>
 
           <tr v-if="scores.length === 0">
-            <td colspan="6" class="px-5 py-16 text-center">
+            <td colspan="7" class="px-5 py-16 text-center">
               <div style="animation: scaleIn .4s ease both;">
                 <svg class="w-10 h-10 text-luxury-warm-gray/30 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
@@ -83,6 +145,16 @@ const emit = defineEmits(['delete'])
 
 const confirmingId = ref(null)
 let confirmTimer = null
+
+const STATUS = {
+  active:   { label: 'Active',   cls: 'bg-green-500/10 text-green-400 border-green-500/20',  dot: 'bg-green-400' },
+  archived: { label: 'Archived', cls: 'bg-white/5 text-luxury-warm-gray border-white/10',     dot: 'bg-luxury-warm-gray' },
+  on_loan:  { label: 'On Loan',  cls: 'bg-orange-500/10 text-orange-400 border-orange-500/20', dot: 'bg-orange-400' },
+}
+
+function statusLabel(status) { return STATUS[status]?.label ?? status }
+function statusClass(status) { return STATUS[status]?.cls ?? STATUS.archived.cls }
+function statusDot(status)   { return STATUS[status]?.dot ?? STATUS.archived.dot }
 
 function handleDelete(id) {
   if (confirmingId.value === id) {
