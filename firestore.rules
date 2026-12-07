@@ -1,0 +1,102 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Helper functions
+    // ─────────────────────────────────────────────────────────────────────
+
+    // Is the request coming from a signed-in user?
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    // Is the signed-in user the owner of this document?
+    function isOwner(uid) {
+      return isAuth() && request.auth.uid == uid;
+    }
+
+    // Fetch the caller's Firestore profile to check their role.
+    // Falls back gracefully if the document does not exist yet.
+    function callerRole() {
+      return isAuth()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'guest')
+        : 'guest';
+    }
+
+    function isAdmin() {
+      return callerRole() == 'admin';
+    }
+
+    function isMember() {
+      return callerRole() == 'member' || isAdmin();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // /users/{uid}
+    //
+    // A profile document is created automatically on first sign-in.
+    // The 'role' field can only be written by an admin — users cannot
+    // promote themselves.
+    // ─────────────────────────────────────────────────────────────────────
+    match /users/{uid} {
+
+      // Any authenticated user can read their own profile.
+      // Admins can read any profile (e.g. for a user management screen).
+      allow read: if isOwner(uid) || isAdmin();
+
+      // Allow the user to create their own profile document on first sign-in.
+      // Enforce that the initial role is always 'guest' — never trust the client.
+      allow create: if isOwner(uid)
+                    && request.resource.data.role == 'guest'
+                    && request.resource.data.uid  == uid;
+
+      // The user can update their own profile (name, photoURL, etc.)
+      // but cannot change their own role.
+      allow update: if isOwner(uid)
+                    && request.resource.data.role == resource.data.role
+                    && request.resource.data.uid  == resource.data.uid;
+
+      // Only admins can update a user's role (promotion/demotion).
+      allow update: if isAdmin();
+
+      // Nobody can delete a user profile from the client.
+      allow delete: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // /scores/{scoreId}
+    //
+    // Roles:
+    //   guest  — read-only access to scores
+    //   member — can create and update their own scores
+    //   admin  — full access (create, update, delete any score)
+    // ─────────────────────────────────────────────────────────────────────
+    match /scores/{scoreId} {
+
+      // All authenticated users (including guests) can read scores.
+      allow read: if isAuth();
+
+      // Members and admins can create a new score.
+      // The createdBy field must match the caller's uid.
+      allow create: if isMember()
+                    && request.resource.data.createdBy == request.auth.uid;
+
+      // The original creator or any admin can update a score.
+      allow update: if isAuth()
+                    && (resource.data.createdBy == request.auth.uid || isAdmin());
+
+      // Only admins can delete a score.
+      allow delete: if isAdmin();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Deny everything else by default.
+    // Firestore denies by default, but this makes it explicit.
+    // ─────────────────────────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
