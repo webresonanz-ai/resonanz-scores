@@ -76,6 +76,15 @@
           <option value="softcopy">Softcopy</option>
         </select>
         <select
+          v-model="groupFilter"
+          aria-label="Filter by group"
+          class="bg-luxury-slate border border-white/5 rounded-xl px-3 py-2.5 text-sm text-luxury-cream focus:outline-none focus:border-luxury-gold/50 transition-all duration-200 cursor-pointer hover:border-white/15 [color-scheme:dark]"
+        >
+          <option value="all">All Groups</option>
+          <option value="Orchestra">Orchestra</option>
+          <option value="Choir">Choir</option>
+        </select>
+        <select
           v-model="statusFilter"
           aria-label="Filter by status"
           class="bg-luxury-slate border border-white/5 rounded-xl px-3 py-2.5 text-sm text-luxury-cream focus:outline-none focus:border-luxury-gold/50 transition-all duration-200 cursor-pointer hover:border-white/15 [color-scheme:dark]"
@@ -113,7 +122,7 @@
               role="dialog"
               aria-modal="true"
               aria-labelledby="score-form-title"
-              class="relative w-full max-w-lg glass-panel rounded-2xl p-5 sm:p-6 my-4 [color-scheme:dark]"
+              class="relative w-full max-w-lg sm:max-w-2xl glass-panel rounded-2xl p-5 sm:p-6 my-4 [color-scheme:dark]"
               style="box-shadow: 0 32px 64px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.05);"
             >
               <!-- Modal header -->
@@ -173,6 +182,65 @@
                     </select>
                   </div>
 
+                  <!-- Group -->
+                  <div>
+                    <label :class="labelClass">Group</label>
+                    <select v-model="form.group" :class="fieldClass">
+                      <option value="Orchestra">Orchestra</option>
+                      <option value="Choir">Choir</option>
+                    </select>
+                  </div>
+
+                  <!-- Instruments (Orchestra only) -->
+                  <div v-if="form.group === 'Orchestra'" class="sm:col-span-2">
+                    <div class="flex items-center justify-between mb-1.5">
+                      <label :class="labelClass" class="mb-0">Instruments</label>
+                      <button
+                        v-if="form.instruments.length"
+                        type="button"
+                        class="text-xs text-luxury-warm-gray hover:text-red-400 transition-colors"
+                        @click="clearInstruments"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                    <p class="text-xs text-luxury-warm-gray mb-2">
+                      {{ form.instruments.length }} selected · choose the instruments used in this piece
+                    </p>
+                    <div class="rounded-xl border border-white/8 bg-luxury-slate/30 p-3 space-y-3 max-h-64 overflow-y-auto">
+                      <div v-for="section in INSTRUMENT_SECTIONS" :key="section.id">
+                        <div class="flex items-center justify-between mb-1.5">
+                          <span class="text-[11px] font-semibold tracking-widest uppercase text-luxury-gold/80">{{ section.label }}</span>
+                          <button
+                            type="button"
+                            class="text-[11px] text-luxury-warm-gray hover:text-luxury-cream transition-colors"
+                            @click="toggleSection(section)"
+                          >
+                            {{ isSectionSelected(section) ? 'Clear' : 'Select all' }}
+                          </button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                          <button
+                            v-for="inst in section.instruments"
+                            :key="inst"
+                            type="button"
+                            :aria-pressed="form.instruments.includes(inst)"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs border transition-all duration-150 active:scale-95"
+                            :class="form.instruments.includes(inst)
+                              ? 'bg-luxury-gold/15 border-luxury-gold/40 text-luxury-gold'
+                              : 'bg-white/[0.03] border-white/10 text-luxury-warm-gray hover:text-luxury-cream hover:border-white/20'"
+                            @click="toggleInstrument(inst)"
+                          >
+                            <svg v-if="form.instruments.includes(inst)" class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                            </svg>
+                            {{ inst }}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   <!-- Status -->
                   <div>
                     <label :class="labelClass">Status</label>
@@ -181,6 +249,12 @@
                       <option value="archived">Archived</option>
                       <option value="on_loan">On Loan</option>
                     </select>
+                  </div>
+
+                  <!-- Acquired date -->
+                  <div>
+                    <label :class="labelClass">Acquired Date</label>
+                    <input v-model="form.acquiredDate" type="date" :class="fieldClass" />
                   </div>
 
                   <!-- Hardcopy fields -->
@@ -206,6 +280,7 @@
                       <label :class="labelClass">File Format</label>
                       <select v-model="form.fileFormat" :class="fieldClass">
                         <option value="PDF">PDF</option>
+                        <option value="SIB">SIB (Sibelius)</option>
                         <option value="MIDI">MIDI</option>
                         <option value="MusicXML">MusicXML</option>
                         <option value="JPG">JPG</option>
@@ -215,13 +290,93 @@
                       <label :class="labelClass">File Size</label>
                       <input v-model="form.fileSize" type="text" :class="fieldClass" placeholder="e.g. 2.4 MB" />
                     </div>
-                  </template>
 
-                  <!-- Acquired date -->
-                  <div>
-                    <label :class="labelClass">Acquired Date</label>
-                    <input v-model="form.acquiredDate" type="date" :class="fieldClass" />
-                  </div>
+                    <!-- Google Drive upload -->
+                    <div class="sm:col-span-2">
+                      <label :class="labelClass">Google Drive File</label>
+                      <div class="rounded-xl border border-dashed border-white/15 bg-luxury-slate/30 p-4">
+                        <!-- Existing Drive file (no new selection) -->
+                        <div v-if="form.driveFileName && !selectedFile" class="flex items-center justify-between gap-3">
+                          <div class="min-w-0 flex items-center gap-2.5">
+                            <svg class="w-5 h-5 text-luxury-gold shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                            <div class="min-w-0">
+                              <p class="text-sm text-luxury-cream truncate">{{ form.driveFileName }}</p>
+                              <a
+                                v-if="form.driveWebViewLink"
+                                :href="form.driveWebViewLink"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="text-xs text-luxury-gold hover:text-luxury-gold-light underline-offset-2 hover:underline"
+                              >
+                                Open in Google Drive
+                              </a>
+                              <span v-else class="text-xs text-luxury-warm-gray">Uploaded to Drive</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border border-white/10 text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all"
+                            @click="triggerFilePicker"
+                          >
+                            Replace
+                          </button>
+                        </div>
+
+                        <!-- Newly selected file -->
+                        <div v-else-if="selectedFile" class="flex items-center justify-between gap-3">
+                          <div class="min-w-0 flex items-center gap-2.5">
+                            <svg class="w-5 h-5 text-luxury-gold shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <div class="min-w-0">
+                              <p class="text-sm text-luxury-cream truncate">{{ selectedFile.name }}</p>
+                              <p class="text-xs text-luxury-warm-gray">{{ formatBytes(selectedFile.size) }} · uploads on save</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border border-white/10 text-luxury-warm-gray hover:text-red-400 hover:border-red-500/30 transition-all"
+                            @click="clearSelectedFile"
+                          >
+                            Remove
+                          </button>
+                        </div>
+
+                        <!-- Empty state -->
+                        <div v-else class="text-center py-1">
+                          <button
+                            type="button"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 text-sm font-medium text-luxury-cream hover:bg-white/5 hover:border-luxury-gold/30 transition-all"
+                            @click="triggerFilePicker"
+                          >
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                            </svg>
+                            Choose PDF or SIB file
+                          </button>
+                          <p class="text-xs text-luxury-warm-gray mt-2">PDF or Sibelius (.sib) · max 25 MB · uploaded to Google Drive</p>
+                        </div>
+
+                        <input
+                          ref="fileInput"
+                          type="file"
+                          accept=".pdf,.sib,application/pdf"
+                          class="sr-only"
+                          @change="onFileSelected"
+                        />
+                      </div>
+
+                      <!-- Upload progress -->
+                      <div v-if="uploading" class="mt-2">
+                        <div class="h-1.5 bg-luxury-slate rounded-full overflow-hidden">
+                          <div class="h-full gold-gradient rounded-full transition-all duration-200" :style="{ width: uploadProgress + '%' }"></div>
+                        </div>
+                        <p class="text-xs text-luxury-warm-gray mt-1">Uploading to Google Drive… {{ uploadProgress }}%</p>
+                      </div>
+                    </div>
+                  </template>
 
                   <!-- Pages -->
                   <div>
@@ -240,17 +395,23 @@
                 <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
                   <button
                     type="button"
-                    class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-white/10 text-sm font-medium text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all duration-200 active:scale-[.98]"
+                    :disabled="saving"
+                    class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-white/10 text-sm font-medium text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all duration-200 active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed"
                     @click="closeForm"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    class="w-full sm:w-auto px-5 py-2.5 rounded-xl gold-gradient text-luxury-black text-sm font-semibold transition-all duration-200 hover:opacity-90 hover:shadow-lg active:scale-[.98]"
+                    :disabled="saving"
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl gold-gradient text-luxury-black text-sm font-semibold transition-all duration-200 hover:opacity-90 hover:shadow-lg active:scale-[.98] disabled:opacity-60 disabled:cursor-not-allowed"
                     style="box-shadow: 0 4px 20px rgba(201,169,110,.2);"
                   >
-                    {{ editingId ? 'Save Changes' : 'Add Score' }}
+                    <svg v-if="saving" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                    </svg>
+                    {{ saving ? (uploading ? 'Uploading…' : 'Saving…') : (editingId ? 'Save Changes' : 'Add Score') }}
                   </button>
                 </div>
               </form>
@@ -281,11 +442,14 @@
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useScoresStore } from '@/stores/scores'
 import ScoreTable from '@/components/ScoreTable.vue'
+import { preloadDriveAuth, uploadFileToDrive, getFileExtension, validateDriveFile } from '@/services/drive'
+import { INSTRUMENT_SECTIONS } from '@/data/instruments'
 
 const store = useScoresStore()
 
 const query        = computed(() => store.searchQuery)
 const typeFilter   = ref('all')
+const groupFilter  = ref('all')
 const statusFilter = ref('all')
 
 const showForm  = ref(false)
@@ -295,13 +459,34 @@ const titleInput = ref(null)
 const toast      = ref('')
 let toastTimer = null
 
+// Google Drive upload state (softcopy only)
+const fileInput      = ref(null)
+const selectedFile   = ref(null)
+const uploading      = ref(false)
+const uploadProgress = ref(0)
+const saving         = ref(false)
+
 const labelClass = 'block text-xs font-medium text-luxury-warm-gray mb-1.5 tracking-wide uppercase'
 const fieldClass = 'w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-luxury-cream placeholder-luxury-warm-gray/50 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80 transition-all duration-200'
 
+function formatBytes(bytes) {
+  if (!bytes && bytes !== 0) return ''
+  const units = ['B', 'KB', 'MB', 'GB']
+  let value = bytes
+  let i = 0
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024
+    i++
+  }
+  return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${units[i]}`
+}
+
 function emptyForm() {
   return {
-    title: '', composer: '', type: 'hardcopy', status: 'active',
+    title: '', composer: '', group: 'Orchestra', type: 'hardcopy', status: 'active',
     location: '', condition: 'good', fileFormat: 'PDF', fileSize: '',
+    driveFileId: '', driveFileName: '', driveWebViewLink: '',
+    instruments: [],
     acquiredDate: '', pages: 1, notes: '',
   }
 }
@@ -312,8 +497,9 @@ const filtered = computed(() => {
   return store.scores.filter((s) => {
     const matchesQuery  = !q || s.title.toLowerCase().includes(q) || s.composer.toLowerCase().includes(q)
     const matchesType   = typeFilter.value === 'all' || s.type === typeFilter.value
+    const matchesGroup  = groupFilter.value === 'all' || s.group === groupFilter.value
     const matchesStatus = statusFilter.value === 'all' || s.status === statusFilter.value
-    return matchesQuery && matchesType && matchesStatus
+    return matchesQuery && matchesType && matchesGroup && matchesStatus
   })
 })
 
@@ -328,6 +514,8 @@ function openAdd() {
   Object.assign(form, emptyForm())
   editingId.value = null
   errorMsg.value = ''
+  selectedFile.value = null
+  uploadProgress.value = 0
   showForm.value = true
   focusTitle()
 }
@@ -336,18 +524,25 @@ function openEdit(score) {
   Object.assign(form, {
     title: score.title ?? '',
     composer: score.composer ?? '',
+    group: score.group ?? 'Orchestra',
     type: score.type ?? 'hardcopy',
     status: score.status ?? 'active',
     location: score.location ?? '',
     condition: score.condition ?? 'good',
     fileFormat: score.fileFormat ?? 'PDF',
     fileSize: score.fileSize ?? '',
+    driveFileId: score.driveFileId ?? '',
+    driveFileName: score.driveFileName ?? '',
+    driveWebViewLink: score.driveWebViewLink ?? '',
+    instruments: Array.isArray(score.instruments) ? [...score.instruments] : [],
     acquiredDate: score.acquiredDate ?? '',
     pages: score.pages ?? 1,
     notes: score.notes ?? '',
   })
   editingId.value = score.id
   errorMsg.value = ''
+  selectedFile.value = null
+  uploadProgress.value = 0
   showForm.value = true
   focusTitle()
 }
@@ -361,9 +556,70 @@ function closeForm() {
   showForm.value = false
   editingId.value = null
   errorMsg.value = ''
+  selectedFile.value = null
+  uploadProgress.value = 0
+  if (fileInput.value) fileInput.value.value = ''
 }
 
-function save() {
+function onFileSelected(event) {
+  const file = event.target.files?.[0] ?? null
+  errorMsg.value = ''
+  if (!file) {
+    selectedFile.value = null
+    return
+  }
+  try {
+    validateDriveFile(file)
+    selectedFile.value = file
+    // Keep format/size roughly in sync with the chosen file.
+    form.fileFormat = getFileExtension(file.name) === 'pdf' ? 'PDF' : 'SIB'
+    form.fileSize = formatBytes(file.size)
+    // Warm up the Drive auth flow on this user gesture.
+    preloadDriveAuth()
+  } catch (err) {
+    selectedFile.value = null
+    event.target.value = ''
+    errorMsg.value = err.message
+  }
+}
+
+function clearSelectedFile() {
+  selectedFile.value = null
+  uploadProgress.value = 0
+  if (fileInput.value) fileInput.value.value = ''
+}
+
+function triggerFilePicker() {
+  fileInput.value?.click()
+}
+
+function toggleInstrument(name) {
+  const set = new Set(form.instruments)
+  if (set.has(name)) set.delete(name)
+  else set.add(name)
+  form.instruments = [...set]
+}
+
+function isSectionSelected(section) {
+  return section.instruments.every((name) => form.instruments.includes(name))
+}
+
+function toggleSection(section) {
+  const allSelected = isSectionSelected(section)
+  const set = new Set(form.instruments)
+  section.instruments.forEach((name) => {
+    if (allSelected) set.delete(name)
+    else set.add(name)
+  })
+  form.instruments = [...set]
+}
+
+function clearInstruments() {
+  form.instruments = []
+}
+
+async function save() {
+  if (saving.value) return
   errorMsg.value = ''
   if (!form.title.trim() || !form.composer.trim()) {
     errorMsg.value = 'Title and composer are required.'
@@ -373,6 +629,7 @@ function save() {
   const payload = {
     title: form.title.trim(),
     composer: form.composer.trim(),
+    group: form.group,
     type: form.type,
     status: form.status,
     acquiredDate: form.acquiredDate,
@@ -380,22 +637,54 @@ function save() {
     notes: form.notes.trim(),
   }
 
+  payload.instruments = form.group === 'Orchestra' ? [...form.instruments] : []
+
   if (form.type === 'hardcopy') {
     payload.location = form.location.trim()
     payload.condition = form.condition
   } else {
     payload.fileFormat = form.fileFormat
     payload.fileSize = form.fileSize.trim()
+    payload.driveFileId = form.driveFileId || ''
+    payload.driveFileName = form.driveFileName || ''
+    payload.driveWebViewLink = form.driveWebViewLink || ''
   }
 
-  if (editingId.value) {
-    store.updateScore(editingId.value, payload)
-    showToast('Score updated')
-  } else {
-    store.addScore(payload)
-    showToast('Score added')
+  saving.value = true
+  let didUpload = false
+  try {
+    // Upload a newly selected softcopy file to Google Drive first.
+    if (form.type === 'softcopy' && selectedFile.value) {
+      uploading.value = true
+      uploadProgress.value = 0
+      try {
+        const info = await uploadFileToDrive(selectedFile.value, {
+          onProgress: (percent) => { uploadProgress.value = percent },
+        })
+        payload.driveFileId = info.id || ''
+        payload.driveFileName = info.name || selectedFile.value.name
+        payload.driveWebViewLink = info.webViewLink || ''
+        if (!payload.fileSize) payload.fileSize = formatBytes(selectedFile.value.size)
+        didUpload = true
+      } finally {
+        uploading.value = false
+      }
+    }
+
+    if (editingId.value) {
+      store.updateScore(editingId.value, payload)
+      showToast(didUpload ? 'Score updated & file uploaded' : 'Score updated')
+    } else {
+      store.addScore(payload)
+      showToast(didUpload ? 'Score added & file uploaded' : 'Score added')
+    }
+    closeForm()
+  } catch (err) {
+    errorMsg.value = err?.message || 'Something went wrong while saving the score.'
+  } finally {
+    saving.value = false
+    uploading.value = false
   }
-  closeForm()
 }
 
 function handleDelete(id) {
@@ -417,7 +706,10 @@ watch(showForm, (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
 })
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  preloadDriveAuth()
+})
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   document.body.style.overflow = ''

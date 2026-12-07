@@ -7,18 +7,25 @@ export const useScoresStore = defineStore('scores', () => {
       id: 1,
       title: 'Symphony No. 5 in C Minor',
       composer: 'Ludwig van Beethoven',
+      group: 'Orchestra',
       type: 'hardcopy',
       status: 'archived',
       location: 'Shelf A-12',
       condition: 'good',
       acquiredDate: '2024-03-15',
       pages: 42,
-      notes: 'Original 1808 Breitkopf edition'
+      notes: 'Original 1808 Breitkopf edition',
+      instruments: [
+        'Piccolo', 'Flute', 'Oboe', 'Clarinet', 'Bassoon',
+        'Horn', 'Trumpet', 'Trombone', 'Timpani',
+        'Violin 1', 'Violin 2', 'Viola', 'Cello', 'Double Bass'
+      ]
     },
     {
       id: 2,
       title: 'Clair de Lune',
       composer: 'Claude Debussy',
+      group: 'Choir',
       type: 'softcopy',
       status: 'active',
       fileFormat: 'PDF',
@@ -31,18 +38,21 @@ export const useScoresStore = defineStore('scores', () => {
       id: 3,
       title: 'The Four Seasons - Winter',
       composer: 'Antonio Vivaldi',
+      group: 'Orchestra',
       type: 'hardcopy',
       status: 'on_loan',
       location: 'Shelf B-04',
       condition: 'fair',
       acquiredDate: '2023-11-08',
       pages: 18,
-      notes: 'Loaned to Maria S. until March'
+      notes: 'Loaned to Maria S. until March',
+      instruments: ['Violin 1', 'Violin 2', 'Viola', 'Cello', 'Double Bass']
     },
     {
       id: 4,
       title: 'Nocturne Op. 9 No. 2',
       composer: 'Frédéric Chopin',
+      group: 'Choir',
       type: 'softcopy',
       status: 'active',
       fileFormat: 'PDF',
@@ -55,13 +65,15 @@ export const useScoresStore = defineStore('scores', () => {
       id: 5,
       title: 'Brandenburg Concerto No. 3',
       composer: 'Johann Sebastian Bach',
+      group: 'Orchestra',
       type: 'hardcopy',
       status: 'archived',
       location: 'Shelf C-08',
       condition: 'excellent',
       acquiredDate: '2022-09-30',
       pages: 28,
-      notes: 'Facsimile edition'
+      notes: 'Facsimile edition',
+      instruments: ['Violin 1', 'Violin 2', 'Viola', 'Cello', 'Double Bass']
     }
   ])
 

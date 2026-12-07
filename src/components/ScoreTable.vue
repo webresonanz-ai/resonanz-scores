@@ -40,6 +40,13 @@
 
         <div class="mt-3 flex flex-wrap items-center gap-2">
           <ScoreTypeBadge :type="score.type" />
+          <span
+            v-if="score.group"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border"
+            :class="groupClass(score.group)"
+          >
+            {{ score.group }}
+          </span>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border" :class="statusClass(score.status)">
             <span class="w-1.5 h-1.5 rounded-full" :class="statusDot(score.status)"></span>
             {{ statusLabel(score.status) }}
@@ -54,6 +61,18 @@
           <span class="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs text-luxury-warm-gray">
             {{ score.pages }} pages
           </span>
+          <a
+            v-if="score.driveWebViewLink"
+            :href="score.driveWebViewLink"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 rounded-full bg-luxury-gold/10 text-luxury-gold border border-luxury-gold/20 px-2.5 py-1 text-xs font-medium hover:bg-luxury-gold/15 transition-colors"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            Drive
+          </a>
         </div>
       </li>
 
@@ -73,6 +92,7 @@
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider">Title</th>
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider">Composer</th>
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider">Type</th>
+            <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider">Group</th>
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider hidden lg:table-cell">Status</th>
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider hidden lg:table-cell">Location / Format</th>
             <th class="text-left px-5 py-4 text-xs font-semibold text-luxury-warm-gray uppercase tracking-wider hidden xl:table-cell">Pages</th>
@@ -100,6 +120,16 @@
             <td class="px-5 py-4">
               <ScoreTypeBadge :type="score.type" />
             </td>
+            <td class="px-5 py-4">
+              <span
+                v-if="score.group"
+                class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border"
+                :class="groupClass(score.group)"
+              >
+                {{ score.group }}
+              </span>
+              <span v-else class="text-sm text-luxury-warm-gray/50">—</span>
+            </td>
             <td class="px-5 py-4 hidden lg:table-cell">
               <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border" :class="statusClass(score.status)">
                 <span class="w-1.5 h-1.5 rounded-full" :class="statusDot(score.status)"></span>
@@ -110,6 +140,18 @@
               <p class="text-sm text-luxury-warm-gray">
                 {{ score.type === 'hardcopy' ? score.location : score.fileFormat }}
               </p>
+              <a
+                v-if="score.driveWebViewLink"
+                :href="score.driveWebViewLink"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 text-xs text-luxury-gold hover:text-luxury-gold-light mt-0.5"
+              >
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                </svg>
+                Open file
+              </a>
             </td>
             <td class="px-5 py-4 hidden xl:table-cell">
               <p class="text-sm text-luxury-warm-gray">{{ score.pages }}</p>
@@ -143,7 +185,7 @@
           </tr>
 
           <tr v-if="scores.length === 0">
-            <td colspan="7" class="px-5 py-16 text-center">
+            <td colspan="8" class="px-5 py-16 text-center">
               <div style="animation: scaleIn .4s ease both;">
                 <svg class="w-10 h-10 text-luxury-warm-gray/30 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
@@ -181,6 +223,12 @@ const STATUS = {
 function statusLabel(status) { return STATUS[status]?.label ?? status }
 function statusClass(status) { return STATUS[status]?.cls ?? STATUS.archived.cls }
 function statusDot(status)   { return STATUS[status]?.dot ?? STATUS.archived.dot }
+
+const GROUP_CLASS = {
+  Orchestra: 'bg-luxury-gold/10 text-luxury-gold border-luxury-gold/20',
+  Choir:     'bg-violet-500/10 text-violet-300 border-violet-500/20',
+}
+function groupClass(group) { return GROUP_CLASS[group] ?? 'bg-white/5 text-luxury-warm-gray border-white/10' }
 
 function handleDelete(id) {
   if (confirmingId.value === id) {

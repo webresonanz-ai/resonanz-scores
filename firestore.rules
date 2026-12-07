@@ -52,9 +52,10 @@ service cloud.firestore {
 
     function scoreKeys() {
       return [
-        'title', 'composer', 'type', 'status',
+        'title', 'composer', 'group', 'type', 'status',
         'location', 'condition', 'fileFormat', 'fileSize',
-        'acquiredDate', 'pages', 'notes',
+        'acquiredDate', 'pages', 'notes', 'instruments',
+        'driveFileId', 'driveFileName', 'driveWebViewLink',
         'createdBy', 'createdAt', 'updatedAt'
       ];
     }
@@ -63,10 +64,29 @@ service cloud.firestore {
     // Notably: 'createdBy' and 'createdAt' are immutable.
     function scoreMutableKeys() {
       return [
-        'title', 'composer', 'type', 'status',
+        'title', 'composer', 'group', 'type', 'status',
         'location', 'condition', 'fileFormat', 'fileSize',
-        'acquiredDate', 'pages', 'notes', 'updatedAt'
+        'acquiredDate', 'pages', 'notes', 'instruments',
+        'driveFileId', 'driveFileName', 'driveWebViewLink', 'updatedAt'
       ];
+    }
+
+    // Valid orchestral instrument names (must mirror src/data/instruments.js).
+    function instrumentNames() {
+      return [
+        'Piccolo', 'Flute', 'Oboe', 'English Horn', 'Clarinet',
+        'Bass Clarinet', 'Bassoon', 'Contrabassoon',
+        'Horn', 'Trumpet', 'Trombone', 'Bass Trombone', 'Tuba',
+        'Timpani', 'Snare Drum', 'Bass Drum', 'Cymbals', 'Glockenspiel',
+        'Xylophone', 'Vibraphone', 'Marimba', 'Triangle', 'Tambourine',
+        'Violin 1', 'Violin 2', 'Viola', 'Cello', 'Double Bass', 'Harp'
+      ];
+    }
+
+    function validInstruments(instruments) {
+      return instruments is list
+          && instruments.size() <= 40
+          && instruments.hasOnly(instrumentNames());
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -81,6 +101,8 @@ service cloud.firestore {
           && data.status in ['active', 'archived', 'on_loan']
 
           // Optional fields — validated only when present
+          && (!data.keys().hasAny(['group'])
+              || data.group in ['Orchestra', 'Choir'])
           && (!data.keys().hasAny(['pages'])
               || (data.pages is int && data.pages >= 0 && data.pages <= 100000))
           && (!data.keys().hasAny(['notes'])
@@ -95,6 +117,14 @@ service cloud.firestore {
               || (data.fileSize is string && data.fileSize.size() <= 50))
           && (!data.keys().hasAny(['acquiredDate'])
               || (data.acquiredDate is string && data.acquiredDate.size() <= 30))
+          && (!data.keys().hasAny(['instruments'])
+              || validInstruments(data.instruments))
+          && (!data.keys().hasAny(['driveFileId'])
+              || (data.driveFileId is string && data.driveFileId.size() <= 200))
+          && (!data.keys().hasAny(['driveFileName'])
+              || (data.driveFileName is string && data.driveFileName.size() <= 300))
+          && (!data.keys().hasAny(['driveWebViewLink'])
+              || (data.driveWebViewLink is string && data.driveWebViewLink.size() <= 2048))
           && (!data.keys().hasAny(['createdAt'])
               || data.createdAt is timestamp)
           && (!data.keys().hasAny(['updatedAt'])
@@ -167,7 +197,7 @@ service cloud.firestore {
       // caller and the document must pass schema validation.
       allow create: if isMember()
                     && request.resource.data.keys().hasOnly(scoreKeys())
-                    && request.resource.data.keys().hasAll(['title', 'composer', 'type', 'status', 'createdBy'])
+                    && request.resource.data.keys().hasAll(['title', 'composer', 'group', 'type', 'status', 'createdBy'])
                     && request.resource.data.createdBy == request.auth.uid
                     && validScore(request.resource.data);
 
