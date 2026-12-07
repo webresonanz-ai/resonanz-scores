@@ -20,6 +20,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn  = computed(() => !!user.value)
   const displayName = computed(() => profile.value?.displayName || user.value?.displayName || 'Guest')
   const role        = computed(() => profile.value?.role || 'guest')
+  const isAdmin     = computed(() => role.value === 'admin')
   const initials    = computed(() => {
     const name = displayName.value
     return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
@@ -102,7 +103,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   return {
     user, profile, loading, error,
-    isLoggedIn, displayName, role, initials,
+    isLoggedIn, displayName, role, isAdmin, initials,
     register, login, loginWithGoogle, logout, init,
   }
 })

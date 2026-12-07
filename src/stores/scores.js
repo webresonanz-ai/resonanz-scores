@@ -93,6 +93,14 @@ export const useScoresStore = defineStore('scores', () => {
   function addScore(score) {
     const id = Math.max(...scores.value.map(s => s.id), 0) + 1
     scores.value.push({ ...score, id })
+    return id
+  }
+
+  function updateScore(id, patch) {
+    const index = scores.value.findIndex(s => s.id === id)
+    if (index !== -1) {
+      scores.value[index] = { ...scores.value[index], ...patch, id }
+    }
   }
 
   function deleteScore(id) {
@@ -109,6 +117,7 @@ export const useScoresStore = defineStore('scores', () => {
     softcopyScores,
     stats,
     addScore,
+    updateScore,
     deleteScore
   }
 })

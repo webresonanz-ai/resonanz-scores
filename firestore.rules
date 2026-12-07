@@ -4,10 +4,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ─────────────────────────────────────────────────────────────────────
-    // Helper functions
+    // Authentication helpers
     // ─────────────────────────────────────────────────────────────────────
 
-    // Is the request coming from a signed-in user?
     function isAuth() {
       return request.auth != null;
     }
@@ -17,51 +16,137 @@ service cloud.firestore {
       return isAuth() && request.auth.uid == uid;
     }
 
-    // Fetch the caller's Firestore profile to check their role.
-    // Falls back gracefully if the document does not exist yet.
+    // Path to the caller's profile document.
+    function callerProfile() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    // Read the caller's role from their profile.
+    // Falls back to 'guest' when the profile does not exist yet, so rules
+    // never error out during the brief window right after sign-up.
     function callerRole() {
-      return isAuth()
-        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'guest')
-        : 'guest';
+      return isAuth() && exists(callerProfile()) ? get(callerProfile()).data.get('role', 'guest') : 'guest';
     }
 
     function isAdmin() {
-      return callerRole() == 'admin';
+      return isAuth() && callerRole() == 'admin';
     }
 
     function isMember() {
-      return callerRole() == 'member' || isAdmin();
+      return isAuth() && callerRole() in ['member', 'admin'];
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Field whitelists
+    // ─────────────────────────────────────────────────────────────────────
+
+    function userCreateKeys() {
+      return ['uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt'];
+    }
+
+    // Fields a normal user is allowed to change on their own profile.
+    // Notably: 'role', 'uid', 'email' and 'createdAt' are NOT here.
+    function userSelfUpdateKeys() {
+      return ['displayName', 'photoURL'];
+    }
+
+    function scoreKeys() {
+      return [
+        'title', 'composer', 'type', 'status',
+        'location', 'condition', 'fileFormat', 'fileSize',
+        'acquiredDate', 'pages', 'notes',
+        'createdBy', 'createdAt', 'updatedAt'
+      ];
+    }
+
+    // Fields a member/admin may change on an existing score.
+    // Notably: 'createdBy' and 'createdAt' are immutable.
+    function scoreMutableKeys() {
+      return [
+        'title', 'composer', 'type', 'status',
+        'location', 'condition', 'fileFormat', 'fileSize',
+        'acquiredDate', 'pages', 'notes', 'updatedAt'
+      ];
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Shared validation for score documents
+    // ─────────────────────────────────────────────────────────────────────
+    function validScore(data) {
+      return data.title is string
+          && data.title.size() > 0 && data.title.size() <= 200
+          && data.composer is string
+          && data.composer.size() > 0 && data.composer.size() <= 200
+          && data.type in ['hardcopy', 'softcopy']
+          && data.status in ['active', 'archived', 'on_loan']
+
+          // Optional fields — validated only when present
+          && (!data.keys().hasAny(['pages'])
+              || (data.pages is int && data.pages >= 0 && data.pages <= 100000))
+          && (!data.keys().hasAny(['notes'])
+              || (data.notes is string && data.notes.size() <= 5000))
+          && (!data.keys().hasAny(['location'])
+              || (data.location is string && data.location.size() <= 200))
+          && (!data.keys().hasAny(['condition'])
+              || data.condition in ['excellent', 'good', 'fair', 'poor'])
+          && (!data.keys().hasAny(['fileFormat'])
+              || (data.fileFormat is string && data.fileFormat.size() <= 50))
+          && (!data.keys().hasAny(['fileSize'])
+              || (data.fileSize is string && data.fileSize.size() <= 50))
+          && (!data.keys().hasAny(['acquiredDate'])
+              || (data.acquiredDate is string && data.acquiredDate.size() <= 30))
+          && (!data.keys().hasAny(['createdAt'])
+              || data.createdAt is timestamp)
+          && (!data.keys().hasAny(['updatedAt'])
+              || data.updatedAt is timestamp);
     }
 
     // ─────────────────────────────────────────────────────────────────────
     // /users/{uid}
     //
-    // A profile document is created automatically on first sign-in.
-    // The 'role' field can only be written by an admin — users cannot
-    // promote themselves.
+    // A profile document is created automatically on first sign-in with the
+    // role 'guest'. Only an admin may promote/demote a user.
     // ─────────────────────────────────────────────────────────────────────
     match /users/{uid} {
 
-      // Any authenticated user can read their own profile.
-      // Admins can read any profile (e.g. for a user management screen).
+      // Users can read their own profile; admins can read any profile.
       allow read: if isOwner(uid) || isAdmin();
 
-      // Allow the user to create their own profile document on first sign-in.
-      // Enforce that the initial role is always 'guest' — never trust the client.
+      // Self-service profile creation. Role is forced to 'guest' on create
+      // so nobody can sign themselves up as an admin.
       allow create: if isOwner(uid)
+                    && request.resource.data.keys().hasOnly(userCreateKeys())
+                    && request.resource.data.keys().hasAll(['uid', 'role'])
+                    && request.resource.data.uid == uid
                     && request.resource.data.role == 'guest'
-                    && request.resource.data.uid  == uid;
+                    && (!request.resource.data.keys().hasAny(['email'])
+                        || request.resource.data.email == null
+                        || (request.resource.data.email is string
+                            && request.resource.data.email.size() <= 254))
+                    && (!request.resource.data.keys().hasAny(['displayName'])
+                        || (request.resource.data.displayName is string
+                            && request.resource.data.displayName.size() <= 100))
+                    && (!request.resource.data.keys().hasAny(['photoURL'])
+                        || request.resource.data.photoURL == null
+                        || (request.resource.data.photoURL is string
+                            && request.resource.data.photoURL.size() <= 2048))
+                    && (!request.resource.data.keys().hasAny(['createdAt'])
+                        || request.resource.data.createdAt is timestamp);
 
-      // The user can update their own profile (name, photoURL, etc.)
-      // but cannot change their own role.
+      // Users may only edit cosmetic fields on their own profile.
+      // 'role' and 'uid' are immutable here, blocking privilege escalation.
       allow update: if isOwner(uid)
+                    && request.resource.data.uid == resource.data.uid
                     && request.resource.data.role == resource.data.role
-                    && request.resource.data.uid  == resource.data.uid;
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(userSelfUpdateKeys());
 
-      // Only admins can update a user's role (promotion/demotion).
-      allow update: if isAdmin();
+      // Admins can update any profile (e.g. role promotion/demotion),
+      // but cannot change a user's uid or assign an invalid role.
+      allow update: if isAdmin()
+                    && request.resource.data.uid == resource.data.uid
+                    && request.resource.data.role in ['guest', 'member', 'admin'];
 
-      // Nobody can delete a user profile from the client.
+      // Profile deletion is never allowed from the client.
       allow delete: if false;
     }
 
@@ -70,22 +155,31 @@ service cloud.firestore {
     //
     // Roles:
     //   guest  — read-only access to scores
-    //   member — can create and update their own scores
-    //   admin  — full access (create, update, delete any score)
+    //   member — can create scores and edit the ones they own
+    //   admin  — full access (create, edit and delete any score)
     // ─────────────────────────────────────────────────────────────────────
     match /scores/{scoreId} {
 
       // All authenticated users (including guests) can read scores.
       allow read: if isAuth();
 
-      // Members and admins can create a new score.
-      // The createdBy field must match the caller's uid.
+      // Members and admins can create a score. Ownership is forced to the
+      // caller and the document must pass schema validation.
       allow create: if isMember()
-                    && request.resource.data.createdBy == request.auth.uid;
+                    && request.resource.data.keys().hasOnly(scoreKeys())
+                    && request.resource.data.keys().hasAll(['title', 'composer', 'type', 'status', 'createdBy'])
+                    && request.resource.data.createdBy == request.auth.uid
+                    && validScore(request.resource.data);
 
-      // The original creator or any admin can update a score.
-      allow update: if isAuth()
-                    && (resource.data.createdBy == request.auth.uid || isAdmin());
+      // The original creator (if still a member) or any admin can update a
+      // score. Ownership and creation time are immutable; only whitelisted
+      // fields may change.
+      allow update: if ((isMember() && resource.data.createdBy == request.auth.uid)
+                        || isAdmin())
+                    && request.resource.data.keys().hasOnly(scoreKeys())
+                    && request.resource.data.createdBy == resource.data.createdBy
+                    && validScore(request.resource.data)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(scoreMutableKeys());
 
       // Only admins can delete a score.
       allow delete: if isAdmin();
@@ -93,7 +187,6 @@ service cloud.firestore {
 
     // ─────────────────────────────────────────────────────────────────────
     // Deny everything else by default.
-    // Firestore denies by default, but this makes it explicit.
     // ─────────────────────────────────────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;

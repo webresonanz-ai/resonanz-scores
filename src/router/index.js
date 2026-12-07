@@ -5,6 +5,7 @@ import DashboardView   from '@/views/DashboardView.vue'
 import AllScoresView   from '@/views/AllScoresView.vue'
 import HardcopyView    from '@/views/HardcopyView.vue'
 import SoftcopyView    from '@/views/SoftcopyView.vue'
+import ScoreManagementView from '@/views/ScoreManagementView.vue'
 import LoginView       from '@/views/LoginView.vue'
 import RegisterView    from '@/views/RegisterView.vue'
 
@@ -25,6 +26,12 @@ const router = createRouter({
         { path: 'scores',   name: 'all-scores', component: AllScoresView  },
         { path: 'hardcopy', name: 'hardcopy',   component: HardcopyView   },
         { path: 'softcopy', name: 'softcopy',   component: SoftcopyView   },
+        {
+          path: 'manage',
+          name: 'score-management',
+          component: ScoreManagementView,
+          meta: { requiresAdmin: true },
+        },
       ],
     },
 
@@ -39,6 +46,9 @@ router.beforeEach((to) => {
 
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     return { name: 'login' }
+  }
+  if (to.meta.requiresAdmin && !auth.isAdmin) {
+    return { name: 'dashboard' }
   }
   if (to.meta.guest && auth.isLoggedIn) {
     return { name: 'dashboard' }
