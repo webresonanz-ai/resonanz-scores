@@ -55,7 +55,7 @@ service cloud.firestore {
         'title', 'composer', 'arranger', 'genre', 'group', 'type', 'status',
         'location', 'condition', 'fileFormat', 'fileSize',
         'acquiredDate', 'pages', 'notes', 'instruments',
-        'driveFileId', 'driveFileName', 'driveWebViewLink',
+        'driveFileId', 'driveFileName', 'driveWebViewLink', 'driveFiles',
         'createdBy', 'createdAt', 'updatedAt'
       ];
     }
@@ -67,7 +67,7 @@ service cloud.firestore {
         'title', 'composer', 'arranger', 'genre', 'group', 'type', 'status',
         'location', 'condition', 'fileFormat', 'fileSize',
         'acquiredDate', 'pages', 'notes', 'instruments',
-        'driveFileId', 'driveFileName', 'driveWebViewLink', 'updatedAt'
+        'driveFileId', 'driveFileName', 'driveWebViewLink', 'driveFiles', 'updatedAt'
       ];
     }
 
@@ -116,6 +116,8 @@ service cloud.firestore {
               || (data.acquiredDate is string && data.acquiredDate.size() <= 30))
           && (!data.keys().hasAny(['instruments'])
               || validInstruments(data.instruments))
+          && (!data.keys().hasAny(['driveFiles'])
+              || (data.driveFiles is list && data.driveFiles.size() <= 100))
           && (!data.keys().hasAny(['driveFileId'])
               || (data.driveFileId is string && data.driveFileId.size() <= 200))
           && (!data.keys().hasAny(['driveFileName'])

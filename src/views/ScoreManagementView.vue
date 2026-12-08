@@ -345,11 +345,11 @@
 
                     <!-- Google Drive upload -->
                     <div class="sm:col-span-2">
-                      <label :class="labelClass">Google Drive File</label>
+                      <label :class="labelClass">Google Drive Files</label>
                       <p class="text-xs text-luxury-warm-gray mb-2">Files are organized into Genre / Composer / Score folders.</p>
                       <div class="rounded-xl border border-dashed border-white/15 bg-luxury-slate/30 p-4">
                         <!-- Existing Drive file (no new selection) -->
-                        <div v-if="form.driveFileName && !selectedFile" class="flex items-center justify-between gap-3">
+                        <div v-if="form.driveFileName" class="flex items-center justify-between gap-3">
                           <div class="min-w-0 flex items-center gap-2.5">
                             <svg class="w-5 h-5 text-luxury-gold shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
@@ -370,28 +370,30 @@
                           </div>
                           <button
                             type="button"
+                            :disabled="saving"
                             class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border border-white/10 text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all"
                             @click="triggerFilePicker"
                           >
-                            Replace
+                            Add files
                           </button>
                         </div>
 
                         <!-- Newly selected file -->
-                        <div v-else-if="selectedFile" class="flex items-center justify-between gap-3">
+                        <div v-else-if="selectedFiles.length" class="flex items-center justify-between gap-3">
                           <div class="min-w-0 flex items-center gap-2.5">
                             <svg class="w-5 h-5 text-luxury-gold shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
                             <div class="min-w-0">
-                              <p class="text-sm text-luxury-cream truncate">{{ selectedFile.name }}</p>
-                              <p class="text-xs text-luxury-warm-gray">{{ formatBytes(selectedFile.size) }} · uploads on save</p>
+                              <p class="text-sm text-luxury-cream truncate">{{ selectedFiles[0].name }}</p>
+                              <p class="text-xs text-luxury-warm-gray">{{ formatBytes(selectedFiles[0].size) }} · {{ selectedFiles.length }} file(s) queued</p>
                             </div>
                           </div>
                           <button
                             type="button"
+                            :disabled="saving"
                             class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border border-white/10 text-luxury-warm-gray hover:text-red-400 hover:border-red-500/30 transition-all"
-                            @click="clearSelectedFile"
+                            @click="removeSelectedFile(0)"
                           >
                             Remove
                           </button>
@@ -401,23 +403,88 @@
                         <div v-else class="text-center py-1">
                           <button
                             type="button"
+                            :disabled="saving"
                             class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 text-sm font-medium text-luxury-cream hover:bg-white/5 hover:border-luxury-gold/30 transition-all"
                             @click="triggerFilePicker"
                           >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
                             </svg>
-                            Choose PDF or SIB file
+                            Choose files
                           </button>
-                          <p class="text-xs text-luxury-warm-gray mt-2">PDF or Sibelius (.sib) · max 25 MB · uploaded to Google Drive</p>
+                          <p class="text-xs text-luxury-warm-gray mt-2">PDF or Sibelius (.sib) · max 25 MB per file</p>
                         </div>
+
+                        <div v-if="form.driveFiles.length > 1" class="mt-2 space-y-1">
+                          <a
+                            v-for="(file, index) in form.driveFiles.slice(1)"
+                            :key="file.id || index"
+                            :href="file.webViewLink || undefined"
+                            :target="file.webViewLink ? '_blank' : undefined"
+                            :rel="file.webViewLink ? 'noopener noreferrer' : undefined"
+                            class="block truncate text-xs text-luxury-gold hover:text-luxury-gold-light"
+                          >
+                            {{ file.name || 'Uploaded to Drive' }}
+                          </a>
+                        </div>
+
+                        <div v-if="form.driveFileName && selectedFiles.length" class="mt-3 space-y-2">
+                          <div
+                            v-for="(file, index) in selectedFiles"
+                            :key="`${file.name}-${file.lastModified}-${index}`"
+                            class="flex items-center gap-2"
+                          >
+                            <span class="min-w-0 flex-1 truncate text-xs text-luxury-cream">
+                              {{ file.name }} · {{ formatBytes(file.size) }}
+                            </span>
+                            <button
+                              type="button"
+                              :disabled="saving"
+                              class="text-xs text-luxury-warm-gray hover:text-red-400 disabled:opacity-50"
+                              @click="removeSelectedFile(index)"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+
+                        <div v-if="selectedFiles.length > 1 && !form.driveFileName" class="mt-3 space-y-2">
+                          <div
+                            v-for="(file, index) in selectedFiles.slice(1)"
+                            :key="`${file.name}-${file.lastModified}-${index}`"
+                            class="flex items-center gap-2"
+                          >
+                            <span class="min-w-0 flex-1 truncate text-xs text-luxury-cream">
+                              {{ file.name }} · {{ formatBytes(file.size) }}
+                            </span>
+                            <button
+                              type="button"
+                              :disabled="saving"
+                              class="text-xs text-luxury-warm-gray hover:text-red-400 disabled:opacity-50"
+                              @click="removeSelectedFile(index + 1)"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+
+                        <button
+                          v-if="selectedFiles.length && !form.driveFileName"
+                          type="button"
+                          :disabled="saving"
+                          class="mt-2 text-xs font-medium text-luxury-gold hover:text-luxury-gold-light disabled:opacity-50"
+                          @click="triggerFilePicker"
+                        >
+                          Add files
+                        </button>
 
                         <input
                           ref="fileInput"
                           type="file"
                           accept=".pdf,.sib,application/pdf"
+                          multiple
                           class="sr-only"
-                          @change="onFileSelected"
+                          @change="onFilesSelected"
                         />
                       </div>
 
@@ -426,7 +493,9 @@
                         <div class="h-1.5 bg-luxury-slate rounded-full overflow-hidden">
                           <div class="h-full gold-gradient rounded-full transition-all duration-200" :style="{ width: uploadProgress + '%' }"></div>
                         </div>
-                        <p class="text-xs text-luxury-warm-gray mt-1">Uploading to Google Drive… {{ uploadProgress }}%</p>
+                        <p class="text-xs text-luxury-warm-gray mt-1">
+                          Uploading file {{ uploadingFileIndex }} of {{ uploadingFileCount }}… {{ uploadProgress }}%
+                        </p>
                       </div>
                     </div>
                   </template>
@@ -536,10 +605,13 @@ let toastTimer = null
 
 // Google Drive upload state (softcopy only)
 const fileInput      = ref(null)
-const selectedFile   = ref(null)
+const selectedFiles  = ref([])
 const uploading      = ref(false)
 const uploadProgress = ref(0)
+const uploadingFileIndex = ref(0)
+const uploadingFileCount = ref(0)
 const saving         = ref(false)
+const MAX_SCORE_FILES = 100
 
 const labelClass = 'block text-xs font-medium text-luxury-warm-gray mb-1.5 tracking-wide uppercase'
 const fieldClass = 'w-full bg-luxury-slate/60 border border-white/8 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-luxury-cream placeholder-luxury-warm-gray/50 focus:outline-none focus:border-luxury-gold/40 focus:bg-luxury-slate/80 transition-all duration-200'
@@ -561,6 +633,7 @@ function emptyForm() {
     title: '', composer: '', arranger: '', genre: '', group: 'Orchestra', type: 'hardcopy', status: 'active',
     location: '', condition: 'good', fileFormat: 'PDF', fileSize: '',
     driveFileId: '', driveFileName: '', driveWebViewLink: '',
+    driveFiles: [],
     instruments: [],
     acquiredDate: '', pages: 1, notes: '',
   }
@@ -589,7 +662,7 @@ function openAdd() {
   Object.assign(form, emptyForm())
   editingId.value = null
   errorMsg.value = ''
-  selectedFile.value = null
+  selectedFiles.value = []
   uploadProgress.value = 0
   showForm.value = true
   focusTitle()
@@ -611,6 +684,15 @@ function openEdit(score) {
     driveFileId: score.driveFileId ?? '',
     driveFileName: score.driveFileName ?? '',
     driveWebViewLink: score.driveWebViewLink ?? '',
+    driveFiles: Array.isArray(score.driveFiles) && score.driveFiles.length
+      ? score.driveFiles.map((file) => ({ ...file }))
+      : score.driveFileId || score.driveFileName || score.driveWebViewLink
+        ? [{
+            id: score.driveFileId ?? '',
+            name: score.driveFileName ?? '',
+            webViewLink: score.driveWebViewLink ?? '',
+          }]
+        : [],
     instruments: Array.isArray(score.instruments) ? [...score.instruments] : [],
     acquiredDate: score.acquiredDate ?? '',
     pages: score.pages ?? 1,
@@ -618,7 +700,7 @@ function openEdit(score) {
   })
   editingId.value = score.id
   errorMsg.value = ''
-  selectedFile.value = null
+  selectedFiles.value = []
   uploadProgress.value = 0
   showForm.value = true
   focusTitle()
@@ -633,37 +715,35 @@ function closeForm() {
   showForm.value = false
   editingId.value = null
   errorMsg.value = ''
-  selectedFile.value = null
+  selectedFiles.value = []
   uploadProgress.value = 0
   if (fileInput.value) fileInput.value.value = ''
 }
 
-function onFileSelected(event) {
-  const file = event.target.files?.[0] ?? null
+function onFilesSelected(event) {
+  const files = Array.from(event.target.files ?? [])
   errorMsg.value = ''
-  if (!file) {
-    selectedFile.value = null
-    return
-  }
+  if (!files.length) return
+
   try {
-    validateDriveFile(file)
-    selectedFile.value = file
-    // Keep format/size roughly in sync with the chosen file.
-    form.fileFormat = getFileExtension(file.name) === 'pdf' ? 'PDF' : 'SIB'
-    form.fileSize = formatBytes(file.size)
-    // Warm up the Drive auth flow on this user gesture.
+    if (form.driveFiles.length + selectedFiles.value.length + files.length > MAX_SCORE_FILES) {
+      throw new Error(`A score can have at most ${MAX_SCORE_FILES} uploaded files.`)
+    }
+    files.forEach(validateDriveFile)
+    selectedFiles.value = [...selectedFiles.value, ...files]
+    form.fileFormat = getFileExtension(files[0].name) === 'pdf' ? 'PDF' : 'SIB'
+    form.fileSize = formatBytes(selectedFiles.value.reduce((total, file) => total + file.size, 0))
     preloadDriveAuth()
   } catch (err) {
-    selectedFile.value = null
-    event.target.value = ''
     errorMsg.value = err.message
+  } finally {
+    event.target.value = ''
   }
 }
 
-function clearSelectedFile() {
-  selectedFile.value = null
+function removeSelectedFile(index) {
+  selectedFiles.value = selectedFiles.value.filter((_, fileIndex) => fileIndex !== index)
   uploadProgress.value = 0
-  if (fileInput.value) fileInput.value.value = ''
 }
 
 function triggerFilePicker() {
@@ -733,55 +813,78 @@ async function save() {
   } else {
     payload.fileFormat = form.fileFormat
     payload.fileSize = form.fileSize.trim()
-    payload.driveFileId = form.driveFileId || ''
-    payload.driveFileName = form.driveFileName || ''
-    payload.driveWebViewLink = form.driveWebViewLink || ''
+    payload.driveFiles = form.driveFiles.map((file) => ({ ...file }))
+    const primaryFile = payload.driveFiles[0]
+    payload.driveFileId = primaryFile?.id || form.driveFileId || ''
+    payload.driveFileName = primaryFile?.name || form.driveFileName || ''
+    payload.driveWebViewLink = primaryFile?.webViewLink || form.driveWebViewLink || ''
   }
 
   saving.value = true
   let didUpload = false
+  let scoreSaveStarted = false
   try {
-    // Upload a newly selected softcopy file to Google Drive first.
-    if (form.type === 'softcopy' && selectedFile.value) {
+    if (form.type === 'softcopy' && selectedFiles.value.length) {
+      const filesToUpload = [...selectedFiles.value]
+      uploadingFileCount.value = filesToUpload.length
       uploading.value = true
       uploadProgress.value = 0
       try {
-        const uploadedFile = selectedFile.value
-        const info = await uploadFileToDrive(uploadedFile, {
-          genre: form.genre,
-          composer: form.composer,
-          scoreTitle: form.title,
-          onProgress: (percent) => { uploadProgress.value = percent },
-        })
-        payload.driveFileId = info.id || ''
-        payload.driveFileName = info.name || uploadedFile.name
-        payload.driveWebViewLink = info.webViewLink || ''
-        if (!payload.fileSize) payload.fileSize = formatBytes(uploadedFile.size)
-        form.driveFileId = payload.driveFileId
-        form.driveFileName = payload.driveFileName
-        form.driveWebViewLink = payload.driveWebViewLink
-        form.fileSize = payload.fileSize
-        selectedFile.value = null
+        for (let index = 0; index < filesToUpload.length; index += 1) {
+          const file = filesToUpload[index]
+          uploadingFileIndex.value = index + 1
+          const info = await uploadFileToDrive(file, {
+            genre: form.genre,
+            composer: form.composer,
+            scoreTitle: form.title,
+            onProgress: (percent) => {
+              uploadProgress.value = Math.round(((index + percent / 100) / filesToUpload.length) * 100)
+            },
+          })
+          const uploadedFile = {
+            id: info.id,
+            name: info.name || file.name,
+            webViewLink: info.webViewLink || '',
+            size: info.size || String(file.size),
+          }
+          form.driveFiles = [...form.driveFiles, uploadedFile]
+          selectedFiles.value = filesToUpload.slice(index + 1)
+
+          const primaryFile = form.driveFiles[0]
+          payload.driveFiles = form.driveFiles.map((item) => ({ ...item }))
+          payload.driveFileId = primaryFile?.id || ''
+          payload.driveFileName = primaryFile?.name || ''
+          payload.driveWebViewLink = primaryFile?.webViewLink || ''
+          form.driveFileId = payload.driveFileId
+          form.driveFileName = payload.driveFileName
+          form.driveWebViewLink = payload.driveWebViewLink
+          uploadProgress.value = Math.round(((index + 1) / filesToUpload.length) * 100)
+          didUpload = true
+        }
         if (fileInput.value) fileInput.value.value = ''
-        didUpload = true
       } finally {
         uploading.value = false
       }
     }
 
+    scoreSaveStarted = true
     if (editingId.value) {
       await store.updateScore(editingId.value, payload)
-      showToast(didUpload ? 'Score updated & file uploaded' : 'Score updated')
+      showToast(didUpload ? 'Score updated & files uploaded' : 'Score updated')
     } else {
       await store.addScore(payload)
-      showToast(didUpload ? 'Score added & file uploaded' : 'Score added')
+      showToast(didUpload ? 'Score added & files uploaded' : 'Score added')
     }
     closeForm()
   } catch (err) {
     const message = err?.message || 'Something went wrong while saving the score.'
-    errorMsg.value = didUpload
-      ? `File uploaded to Google Drive, but the score could not be saved: ${message} You can retry without uploading the file again.`
-      : message
+    if (didUpload && scoreSaveStarted) {
+      errorMsg.value = `Files uploaded to Google Drive, but the score could not be saved: ${message} You can retry without uploading the completed files again.`
+    } else if (didUpload) {
+      errorMsg.value = `Some files were uploaded to Google Drive, but another upload failed: ${message} Retry will continue with the remaining files.`
+    } else {
+      errorMsg.value = message
+    }
   } finally {
     saving.value = false
     uploading.value = false

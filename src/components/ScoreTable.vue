@@ -63,8 +63,9 @@
             {{ score.pages }} pages
           </span>
           <a
-            v-if="score.driveWebViewLink"
-            :href="score.driveWebViewLink"
+            v-for="(file, fileIndex) in driveFilesFor(score)"
+            :key="file.id || fileIndex"
+            :href="file.webViewLink"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1 rounded-full bg-luxury-gold/10 text-luxury-gold border border-luxury-gold/20 px-2.5 py-1 text-xs font-medium hover:bg-luxury-gold/15 transition-colors"
@@ -72,7 +73,7 @@
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
             </svg>
-            Drive
+            {{ file.name || `Drive ${fileIndex + 1}` }}
           </a>
         </div>
       </li>
@@ -160,6 +161,16 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                 </svg>
                 Open file
+              </a>
+              <a
+                v-for="(file, fileIndex) in driveFilesFor(score).slice(1)"
+                :key="file.id || fileIndex"
+                :href="file.webViewLink"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex items-center gap-1 text-xs text-luxury-gold hover:text-luxury-gold-light mt-0.5"
+              >
+                <span class="truncate">{{ file.name || `Open file ${fileIndex + 2}` }}</span>
               </a>
             </td>
             <td class="px-5 py-4 hidden xl:table-cell">
@@ -253,6 +264,15 @@ const GROUP_CLASS = {
   Choir:     'bg-violet-500/10 text-violet-300 border-violet-500/20',
 }
 function groupClass(group) { return GROUP_CLASS[group] ?? 'bg-white/5 text-luxury-warm-gray border-white/10' }
+
+function driveFilesFor(score) {
+  if (Array.isArray(score.driveFiles) && score.driveFiles.length) {
+    return score.driveFiles.filter((file) => file?.webViewLink)
+  }
+  return score.driveWebViewLink
+    ? [{ id: score.driveFileId, name: score.driveFileName, webViewLink: score.driveWebViewLink }]
+    : []
+}
 
 function handleDelete(id) {
   if (confirmingId.value === id) {
