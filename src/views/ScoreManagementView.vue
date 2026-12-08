@@ -5,10 +5,10 @@
       class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
       style="animation: pageIn .4s cubic-bezier(.22,1,.36,1) both;"
     >
-      <div>
-        <div class="flex items-center gap-2">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
           <h2 class="font-display text-2xl md:text-3xl font-semibold text-luxury-cream">Score Management</h2>
-          <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-luxury-gold/15 text-luxury-gold border border-luxury-gold/25">
+          <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-luxury-gold/15 text-luxury-gold border border-luxury-gold/25">
             Admin
           </span>
         </div>
@@ -65,11 +65,11 @@
         </svg>
       </div>
 
-      <div class="grid grid-cols-2 sm:flex gap-3">
+      <div class="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
         <select
           v-model="typeFilter"
           aria-label="Filter by type"
-          class="bg-luxury-slate border border-white/5 rounded-xl px-3 py-2.5 text-sm text-luxury-cream focus:outline-none focus:border-luxury-gold/50 transition-all duration-200 cursor-pointer hover:border-white/15 [color-scheme:dark]"
+          class="w-full sm:w-auto bg-luxury-slate border border-white/5 rounded-xl px-3 py-2.5 text-sm text-luxury-cream focus:outline-none focus:border-luxury-gold/50 transition-all duration-200 cursor-pointer hover:border-white/15 [color-scheme:dark]"
         >
           <option value="all">All Types</option>
           <option value="hardcopy">Hardcopy</option>
@@ -78,7 +78,7 @@
         <select
           v-model="groupFilter"
           aria-label="Filter by group"
-          class="bg-luxury-slate border border-white/5 rounded-xl px-3 py-2.5 text-sm text-luxury-cream focus:outline-none focus:border-luxury-gold/50 transition-all duration-200 cursor-pointer hover:border-white/15 [color-scheme:dark]"
+          class="w-full sm:w-auto bg-luxury-slate border border-white/5 rounded-xl px-3 py-2.5 text-sm text-luxury-cream focus:outline-none focus:border-luxury-gold/50 transition-all duration-200 cursor-pointer hover:border-white/15 [color-scheme:dark]"
         >
           <option value="all">All Groups</option>
           <option value="Orchestra">Orchestra</option>
@@ -87,7 +87,7 @@
         <select
           v-model="statusFilter"
           aria-label="Filter by status"
-          class="bg-luxury-slate border border-white/5 rounded-xl px-3 py-2.5 text-sm text-luxury-cream focus:outline-none focus:border-luxury-gold/50 transition-all duration-200 cursor-pointer hover:border-white/15 [color-scheme:dark]"
+          class="col-span-2 w-full sm:col-span-1 sm:w-auto bg-luxury-slate border border-white/5 rounded-xl px-3 py-2.5 text-sm text-luxury-cream focus:outline-none focus:border-luxury-gold/50 transition-all duration-200 cursor-pointer hover:border-white/15 [color-scheme:dark]"
         >
           <option value="all">All Status</option>
           <option value="active">Active</option>
@@ -169,9 +169,42 @@
                   </div>
 
                   <!-- Composer -->
-                  <div class="sm:col-span-2">
+                  <div>
                     <label :class="labelClass">Composer <span class="text-luxury-gold">*</span></label>
                     <input v-model="form.composer" type="text" :class="fieldClass" placeholder="e.g. Ludwig van Beethoven" />
+                  </div>
+
+                  <!-- Arranger -->
+                  <div>
+                    <label :class="labelClass">Arranger</label>
+                    <input v-model="form.arranger" type="text" :class="fieldClass" placeholder="Optional" />
+                  </div>
+
+                  <!-- Genre -->
+                  <div class="sm:col-span-2">
+                    <div class="flex items-center justify-between mb-1.5">
+                      <label :class="labelClass" class="mb-0">
+                        Genre <span v-if="form.type === 'softcopy'" class="text-luxury-gold">*</span>
+                      </label>
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 text-xs font-medium text-luxury-gold hover:text-luxury-gold-light transition-colors"
+                        @click="showGenreManager = true"
+                      >
+                        Manage
+                      </button>
+                    </div>
+                    <select v-model="form.genre" :class="fieldClass">
+                      <option value="">
+                        {{ form.type === 'softcopy' ? 'Select a genre' : 'Select a genre (optional)' }}
+                      </option>
+                      <option v-if="form.genre && !genresStore.genres.includes(form.genre)" :value="form.genre">
+                        {{ form.genre }} (not in catalog)
+                      </option>
+                      <option v-for="genre in genresStore.genres" :key="genre" :value="genre">
+                        {{ genre }}
+                      </option>
+                    </select>
                   </div>
 
                   <!-- Type -->
@@ -313,6 +346,7 @@
                     <!-- Google Drive upload -->
                     <div class="sm:col-span-2">
                       <label :class="labelClass">Google Drive File</label>
+                      <p class="text-xs text-luxury-warm-gray mb-2">Files are organized into Genre / Composer / Score folders.</p>
                       <div class="rounded-xl border border-dashed border-white/15 bg-luxury-slate/30 p-4">
                         <!-- Existing Drive file (no new selection) -->
                         <div v-if="form.driveFileName && !selectedFile" class="flex items-center justify-between gap-3">
@@ -448,12 +482,18 @@
       @deleted="handleInstrumentDeleted"
       @reset="handleInstrumentsReset"
     />
+    <GenreManager
+      :open="showGenreManager"
+      @close="showGenreManager = false"
+      @renamed="handleGenreRenamed"
+      @deleted="handleGenreDeleted"
+    />
 
     <!-- Toast -->
     <Transition name="toast">
       <div
         v-if="toast"
-        class="fixed bottom-5 right-5 z-[70] max-w-xs px-4 py-3 rounded-xl glass-panel border border-luxury-gold/25 text-sm text-luxury-cream flex items-center gap-2.5"
+        class="fixed bottom-4 left-4 right-4 z-[70] mx-auto max-w-[calc(100vw-2rem)] sm:bottom-5 sm:left-auto sm:right-5 sm:mx-0 sm:max-w-xs px-4 py-3 rounded-xl glass-panel border border-luxury-gold/25 text-sm text-luxury-cream flex items-center gap-2.5"
         style="box-shadow: 0 16px 40px rgba(0,0,0,.6);"
         role="status"
       >
@@ -470,12 +510,15 @@
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useScoresStore } from '@/stores/scores'
 import { useInstrumentsStore } from '@/stores/instruments'
+import { useGenresStore } from '@/stores/genres'
 import ScoreTable from '@/components/ScoreTable.vue'
 import InstrumentManager from '@/components/InstrumentManager.vue'
+import GenreManager from '@/components/GenreManager.vue'
 import { preloadDriveAuth, uploadFileToDrive, getFileExtension, validateDriveFile } from '@/services/drive'
 
 const store = useScoresStore()
 const instrumentsStore = useInstrumentsStore()
+const genresStore = useGenresStore()
 
 const query        = computed(() => store.searchQuery)
 const typeFilter   = ref('all')
@@ -484,6 +527,7 @@ const statusFilter = ref('all')
 
 const showForm  = ref(false)
 const showInstrumentManager = ref(false)
+const showGenreManager = ref(false)
 const editingId = ref(null)
 const errorMsg  = ref('')
 const titleInput = ref(null)
@@ -514,7 +558,7 @@ function formatBytes(bytes) {
 
 function emptyForm() {
   return {
-    title: '', composer: '', group: 'Orchestra', type: 'hardcopy', status: 'active',
+    title: '', composer: '', arranger: '', genre: '', group: 'Orchestra', type: 'hardcopy', status: 'active',
     location: '', condition: 'good', fileFormat: 'PDF', fileSize: '',
     driveFileId: '', driveFileName: '', driveWebViewLink: '',
     instruments: [],
@@ -555,6 +599,8 @@ function openEdit(score) {
   Object.assign(form, {
     title: score.title ?? '',
     composer: score.composer ?? '',
+    arranger: score.arranger ?? '',
+    genre: score.genre ?? '',
     group: score.group ?? 'Orchestra',
     type: score.type ?? 'hardcopy',
     status: score.status ?? 'active',
@@ -656,10 +702,16 @@ async function save() {
     errorMsg.value = 'Title and composer are required.'
     return
   }
+  if (form.type === 'softcopy' && !form.genre.trim()) {
+    errorMsg.value = 'Genre is required for softcopy scores.'
+    return
+  }
 
   const payload = {
     title: form.title.trim(),
     composer: form.composer.trim(),
+    arranger: form.arranger.trim(),
+    genre: form.genre,
     group: form.group,
     type: form.type,
     status: form.status,
@@ -694,13 +746,23 @@ async function save() {
       uploading.value = true
       uploadProgress.value = 0
       try {
-        const info = await uploadFileToDrive(selectedFile.value, {
+        const uploadedFile = selectedFile.value
+        const info = await uploadFileToDrive(uploadedFile, {
+          genre: form.genre,
+          composer: form.composer,
+          scoreTitle: form.title,
           onProgress: (percent) => { uploadProgress.value = percent },
         })
         payload.driveFileId = info.id || ''
-        payload.driveFileName = info.name || selectedFile.value.name
+        payload.driveFileName = info.name || uploadedFile.name
         payload.driveWebViewLink = info.webViewLink || ''
-        if (!payload.fileSize) payload.fileSize = formatBytes(selectedFile.value.size)
+        if (!payload.fileSize) payload.fileSize = formatBytes(uploadedFile.size)
+        form.driveFileId = payload.driveFileId
+        form.driveFileName = payload.driveFileName
+        form.driveWebViewLink = payload.driveWebViewLink
+        form.fileSize = payload.fileSize
+        selectedFile.value = null
+        if (fileInput.value) fileInput.value.value = ''
         didUpload = true
       } finally {
         uploading.value = false
@@ -716,7 +778,10 @@ async function save() {
     }
     closeForm()
   } catch (err) {
-    errorMsg.value = err?.message || 'Something went wrong while saving the score.'
+    const message = err?.message || 'Something went wrong while saving the score.'
+    errorMsg.value = didUpload
+      ? `File uploaded to Google Drive, but the score could not be saved: ${message} You can retry without uploading the file again.`
+      : message
   } finally {
     saving.value = false
     uploading.value = false
@@ -745,6 +810,14 @@ function handleInstrumentsReset() {
   form.instruments = form.instruments.filter((name) => available.has(name))
 }
 
+function handleGenreRenamed({ oldName, newName }) {
+  if (form.genre === oldName) form.genre = newName
+}
+
+function handleGenreDeleted({ name }) {
+  if (form.genre === name) form.genre = ''
+}
+
 function showToast(message) {
   toast.value = message
   clearTimeout(toastTimer)
@@ -752,7 +825,7 @@ function showToast(message) {
 }
 
 function onKeydown(e) {
-  if (e.key === 'Escape' && showForm.value && !showInstrumentManager.value) closeForm()
+  if (e.key === 'Escape' && showForm.value && !showInstrumentManager.value && !showGenreManager.value) closeForm()
 }
 
 watch(showForm, (open) => {

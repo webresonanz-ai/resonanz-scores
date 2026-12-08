@@ -6,7 +6,10 @@
     aria-label="Main navigation"
   >
     <!-- Logo -->
-    <div class="p-5 sm:p-6 border-b border-white/5 relative overflow-hidden shrink-0">
+    <div
+      class="p-5 sm:p-6 border-b border-white/5 relative overflow-hidden shrink-0"
+      style="padding-top: max(1.5rem, env(safe-area-inset-top));"
+    >
       <!-- Subtle animated background -->
       <div
         class="absolute inset-0 opacity-30"
@@ -89,7 +92,10 @@
     </nav>
 
     <!-- Footer storage widget -->
-    <div class="p-3 sm:p-4 border-t border-white/5 shrink-0">
+    <div
+      class="p-3 sm:p-4 border-t border-white/5 shrink-0"
+      style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));"
+    >
       <div
         class="glass-panel rounded-xl p-4 relative overflow-hidden shimmer"
         style="animation: slideInLeft .4s cubic-bezier(.22,1,.36,1) .6s both;"

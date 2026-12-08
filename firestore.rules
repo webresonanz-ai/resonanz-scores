@@ -52,7 +52,7 @@ service cloud.firestore {
 
     function scoreKeys() {
       return [
-        'title', 'composer', 'group', 'type', 'status',
+        'title', 'composer', 'arranger', 'genre', 'group', 'type', 'status',
         'location', 'condition', 'fileFormat', 'fileSize',
         'acquiredDate', 'pages', 'notes', 'instruments',
         'driveFileId', 'driveFileName', 'driveWebViewLink',
@@ -64,7 +64,7 @@ service cloud.firestore {
     // Notably: 'createdBy' and 'createdAt' are immutable.
     function scoreMutableKeys() {
       return [
-        'title', 'composer', 'group', 'type', 'status',
+        'title', 'composer', 'arranger', 'genre', 'group', 'type', 'status',
         'location', 'condition', 'fileFormat', 'fileSize',
         'acquiredDate', 'pages', 'notes', 'instruments',
         'driveFileId', 'driveFileName', 'driveWebViewLink', 'updatedAt'
@@ -87,7 +87,14 @@ service cloud.firestore {
           && data.title.size() > 0 && data.title.size() <= 200
           && data.composer is string
           && data.composer.size() > 0 && data.composer.size() <= 200
+          && (!data.keys().hasAny(['arranger'])
+              || (data.arranger is string && data.arranger.size() <= 200))
+          && (!data.keys().hasAny(['genre'])
+              || (data.genre is string && data.genre.size() <= 50))
           && data.type in ['hardcopy', 'softcopy']
+          && (data.type != 'softcopy'
+              || (data.keys().hasAny(['genre'])
+                  && data.genre is string && data.genre.size() > 0))
           && data.status in ['active', 'archived', 'on_loan']
 
           // Optional fields — validated only when present
@@ -183,6 +190,23 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly(['sections', 'updatedAt', 'updatedBy'])
                     && request.resource.data.sections is list
                     && request.resource.data.sections.size() <= 50
+                    && (!request.resource.data.keys().hasAny(['updatedAt'])
+                        || request.resource.data.updatedAt is timestamp)
+                    && (!request.resource.data.keys().hasAny(['updatedBy'])
+                        || request.resource.data.updatedBy == null
+                        || (request.resource.data.updatedBy is string
+                            && request.resource.data.updatedBy.size() <= 128));
+    }
+
+    // Genre names are managed dynamically, like instrument names.
+    match /config/genres {
+      allow read: if isAuth();
+
+      allow write: if isAdmin()
+                    && request.resource.data.keys().hasOnly(['genres', 'updatedAt', 'updatedBy'])
+                    && request.resource.data.genres is list
+                    && request.resource.data.genres.size() <= 100
+                    && request.resource.data.genres.join(',').size() <= 5000
                     && (!request.resource.data.keys().hasAny(['updatedAt'])
                         || request.resource.data.updatedAt is timestamp)
                     && (!request.resource.data.keys().hasAny(['updatedBy'])

@@ -31,7 +31,7 @@
           </svg>
         </div>
 
-        <div class="grid grid-cols-2 sm:flex gap-3">
+        <div class="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
           <div class="relative">
             <label for="filter-type" class="sr-only">Filter by type</label>
             <select

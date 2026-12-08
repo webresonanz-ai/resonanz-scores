@@ -152,18 +152,18 @@
                   <template v-for="name in section.instruments" :key="name">
                     <div
                       v-if="editingKey === keyFor(section.id, name)"
-                      class="inline-flex items-center gap-1 rounded-full border border-luxury-gold/40 bg-luxury-gold/10 pl-2.5 pr-1 py-1"
+                      class="inline-flex max-w-full items-center gap-1 rounded-full border border-luxury-gold/40 bg-luxury-gold/10 pl-2.5 pr-1 py-1"
                     >
                       <input
                         v-model="editName"
                         type="text"
-                        class="w-28 bg-transparent text-xs text-luxury-cream outline-none"
+                        class="w-24 sm:w-28 min-w-0 bg-transparent text-xs text-luxury-cream outline-none"
                         @keyup.enter="commitEdit(section.id, name)"
                         @keyup.esc="cancelEdit"
                       />
                       <select
                         v-model="editSectionId"
-                        class="bg-transparent text-[11px] text-luxury-warm-gray outline-none"
+                        class="max-w-[6rem] min-w-0 bg-transparent text-[11px] text-luxury-warm-gray outline-none"
                         aria-label="Move to section"
                       >
                         <option v-for="s in store.sections" :key="s.id" :value="s.id" class="bg-luxury-slate text-luxury-cream">

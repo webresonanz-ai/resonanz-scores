@@ -1,13 +1,13 @@
 <template>
   <header
-    class="glass-panel border-b border-white/5 relative shrink-0"
+    class="glass-panel border-b border-white/5 relative z-30 shrink-0 pt-safe"
     style="animation: pageIn .4s cubic-bezier(.22,1,.36,1) both;"
   >
-    <div class="h-16 flex items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
+    <div class="h-14 sm:h-16 flex items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
       <!-- Left: hamburger + search -->
       <div class="flex items-center gap-2 sm:gap-4 min-w-0">
         <button
-          class="lg:hidden p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all duration-200 active:scale-90"
+          class="lg:hidden shrink-0 p-2.5 sm:p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all duration-200 active:scale-90"
           aria-label="Open navigation menu"
           aria-controls="app-sidebar"
           :aria-expanded="sidebarOpen"
@@ -45,10 +45,10 @@
       </div>
 
       <!-- Right: mobile search toggle + bell + user menu -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <!-- Mobile search toggle -->
         <button
-          class="md:hidden p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all duration-200 active:scale-90"
+          class="md:hidden p-2.5 rounded-lg text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all duration-200 active:scale-90"
           :class="mobileSearchOpen ? 'text-luxury-gold bg-white/5' : ''"
           aria-label="Toggle search"
           :aria-expanded="mobileSearchOpen"
@@ -64,7 +64,7 @@
 
         <!-- Notification bell -->
         <button
-          class="relative p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all duration-200 active:scale-90"
+          class="relative p-2.5 sm:p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-cream hover:bg-white/5 transition-all duration-200 active:scale-90"
           aria-label="Notifications"
           @mouseenter="bellHovered = true"
           @mouseleave="bellHovered = false"
@@ -85,7 +85,7 @@
       <!-- User menu -->
       <div class="relative" ref="menuRef">
         <button
-          class="flex items-center gap-2 group cursor-pointer"
+          class="flex items-center gap-2 group cursor-pointer p-1 -my-1 -mr-1 rounded-lg hover:bg-white/5 transition-colors duration-200"
           aria-label="Open user menu"
           :aria-expanded="menuOpen"
           @click="menuOpen = !menuOpen"
@@ -119,7 +119,7 @@
         <Transition name="dropdown">
           <div
             v-if="menuOpen"
-            class="absolute right-0 top-full mt-2 w-52 glass-panel rounded-xl border border-white/8 overflow-hidden z-50"
+            class="absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-1.5rem)] glass-panel rounded-xl border border-white/8 overflow-hidden z-50"
             style="box-shadow: 0 16px 40px rgba(0,0,0,.6);"
           >
             <div class="px-4 py-3 border-b border-white/5">

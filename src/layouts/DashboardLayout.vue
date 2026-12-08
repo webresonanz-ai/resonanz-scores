@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-luxury-black flex">
+  <div class="h-dvh overflow-hidden bg-luxury-black flex">
     <!-- Ambient background gradient (static, no perf cost) -->
     <div
       class="fixed inset-0 pointer-events-none z-0"
@@ -10,10 +10,10 @@
     <AppSidebar v-model:open="sidebarOpen" />
 
     <!-- Main content area -->
-    <div class="flex-1 flex flex-col min-w-0 relative z-10">
+    <div class="flex-1 flex flex-col min-w-0 min-h-0 relative z-10">
       <AppHeader :sidebar-open="sidebarOpen" @toggle-sidebar="sidebarOpen = !sidebarOpen" />
 
-      <main class="flex-1 w-full p-4 sm:p-5 md:p-6 lg:p-8 overflow-y-auto overflow-x-hidden">
+      <main class="flex-1 min-h-0 w-full p-4 sm:p-5 md:p-6 lg:p-8 overflow-y-auto overflow-x-hidden">
         <!-- Route transition -->
         <RouterView v-slot="{ Component }">
           <Transition name="route" mode="out-in">
@@ -32,11 +32,13 @@ import AppSidebar from '@/components/AppSidebar.vue'
 import AppHeader from '@/components/AppHeader.vue'
 import { useScoresStore } from '@/stores/scores'
 import { useInstrumentsStore } from '@/stores/instruments'
+import { useGenresStore } from '@/stores/genres'
 
 const sidebarOpen = ref(false)
 const route = useRoute()
 const scoresStore = useScoresStore()
 const instrumentsStore = useInstrumentsStore()
+const genresStore = useGenresStore()
 
 // Always close the mobile drawer after navigating
 watch(() => route.path, () => { sidebarOpen.value = false })
@@ -45,10 +47,12 @@ watch(() => route.path, () => { sidebarOpen.value = false })
 onMounted(() => {
   scoresStore.subscribe()
   instrumentsStore.subscribe()
+  genresStore.subscribe()
 })
 onBeforeUnmount(() => {
   scoresStore.unsubscribe()
   instrumentsStore.unsubscribe()
+  genresStore.unsubscribe()
 })
 </script>
 

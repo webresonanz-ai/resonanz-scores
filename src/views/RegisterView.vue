@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-luxury-black flex items-start sm:items-center justify-center p-4 sm:p-6 py-8 relative overflow-hidden">
+  <div class="min-h-dvh bg-luxury-black flex items-start sm:items-center justify-center p-4 sm:p-6 py-8 relative overflow-hidden">
 
     <!-- Ambient background -->
     <div class="absolute inset-0 pointer-events-none">

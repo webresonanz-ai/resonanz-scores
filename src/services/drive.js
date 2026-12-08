@@ -7,8 +7,8 @@
  *
  * Required environment variables (see .env):
  *   VITE_CLIENT_ID                          OAuth 2.0 Web Client ID
- *   VITE_GOOGLE_DRIVE_SOFTCOPY_FOLDER_ID    (optional) target folder ID
- *   VITE_GOOGLE_DRIVE_HARDCOPY_FOLDER_ID    (optional) fallback folder ID
+ *   VITE_GOOGLE_DRIVE_SOFTCOPY_FOLDER_ID    (optional) base folder for genre/composer/score folders
+ *   VITE_GOOGLE_DRIVE_HARDCOPY_FOLDER_ID    (optional) fallback base folder ID
  *   VITE_GOOGLE_DRIVE_SCOPE                 (optional) override OAuth scope
  */
 
@@ -23,6 +23,7 @@ const SOFTCOPY_FOLDER_ID =
   ''
 
 const GIS_SRC = 'https://accounts.google.com/gsi/client'
+const DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files'
 const UPLOAD_URL =
   'https://www.googleapis.com/upload/drive/v3/files' +
   '?uploadType=multipart&supportsAllDrives=true' +
@@ -134,20 +135,82 @@ function buildMultipartBody(file, metadata, boundary) {
   return new Blob(parts, { type: `multipart/related; boundary=${boundary}` })
 }
 
+async function readDriveResponse(response, action) {
+  let data
+  try {
+    data = await response.json()
+  } catch {
+    if (response.ok) throw new Error(`Google Drive returned an invalid response while ${action}.`)
+    data = null
+  }
+
+  if (!response.ok) {
+    const message = data?.error?.message || `Drive ${action} failed (HTTP ${response.status}).`
+    if (response.status === 401) throw new Error('Google Drive authorization expired. Please try again.')
+    if (response.status === 403) throw new Error(`You do not have permission to ${action} in this Drive folder.`)
+    throw new Error(message)
+  }
+  return data
+}
+
+async function getOrCreateFolder(name, parentId, token) {
+  const escapedName = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+  const params = new URLSearchParams({
+    q: `'${parentId}' in parents and name = '${escapedName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+    fields: 'files(id,name)',
+    pageSize: '1',
+    supportsAllDrives: 'true',
+    includeItemsFromAllDrives: 'true',
+  })
+  const searchResponse = await fetch(`${DRIVE_FILES_URL}?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  const searchResult = await readDriveResponse(searchResponse, 'searching for folders')
+  const existingFolder = searchResult.files?.[0]
+  if (existingFolder?.id) return existingFolder.id
+
+  const createResponse = await fetch(`${DRIVE_FILES_URL}?supportsAllDrives=true&fields=id`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name,
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: [parentId],
+    }),
+  })
+  const createdFolder = await readDriveResponse(createResponse, 'creating a folder')
+  if (!createdFolder?.id) throw new Error('Google Drive created a folder but returned no folder ID.')
+  return createdFolder.id
+}
+
 /**
- * Upload a file to the configured Drive folder.
+ * Upload a file under the Genre / Composer / Score folder hierarchy.
  * @param {File} file
- * @param {{ folderId?: string, onProgress?: (percent: number) => void }} options
+ * @param {{ folderId?: string, genre: string, composer: string, scoreTitle: string, onProgress?: (percent: number) => void }} options
  * @returns {Promise<{ id: string, name: string, webViewLink?: string, webContentLink?: string, mimeType?: string, size?: string }>}
  */
-export async function uploadFileToDrive(file, { folderId = SOFTCOPY_FOLDER_ID, onProgress } = {}) {
+export async function uploadFileToDrive(
+  file,
+  { folderId = SOFTCOPY_FOLDER_ID, genre, composer, scoreTitle, onProgress } = {},
+) {
   validateDriveFile(file)
+  const folderNames = [genre, composer, scoreTitle].map((name) => (name ?? '').trim())
+  if (folderNames.some((name) => !name)) {
+    throw new Error('Genre, composer and score title are required to organize the Drive upload.')
+  }
   const token = await getDriveAccessToken()
+  let parentId = folderId || 'root'
+  for (const name of folderNames) {
+    parentId = await getOrCreateFolder(name, parentId, token)
+  }
 
   const metadata = {
     name: file.name,
     mimeType: guessMimeType(file),
-    ...(folderId ? { parents: [folderId] } : {}),
+    parents: [parentId],
   }
 
   const boundary = `resonanz-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -167,9 +230,11 @@ export async function uploadFileToDrive(file, { folderId = SOFTCOPY_FOLDER_ID, o
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
-          resolve(JSON.parse(xhr.responseText))
-        } catch {
-          resolve({})
+          const result = JSON.parse(xhr.responseText)
+          if (!result?.id) throw new Error('Google Drive returned an invalid upload response.')
+          resolve(result)
+        } catch (err) {
+          reject(err instanceof Error ? err : new Error('Google Drive returned an invalid upload response.'))
         }
         return
       }
