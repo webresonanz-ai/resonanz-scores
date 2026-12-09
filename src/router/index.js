@@ -6,6 +6,7 @@ import AllScoresView   from '@/views/AllScoresView.vue'
 import HardcopyView    from '@/views/HardcopyView.vue'
 import SoftcopyView    from '@/views/SoftcopyView.vue'
 import ScoreManagementView from '@/views/ScoreManagementView.vue'
+import UserManagementView from '@/views/UserManagementView.vue'
 import LoginView       from '@/views/LoginView.vue'
 import RegisterView    from '@/views/RegisterView.vue'
 
@@ -16,11 +17,10 @@ const router = createRouter({
     { path: '/login',    name: 'login',    component: LoginView,    meta: { guest: true } },
     { path: '/register', name: 'register', component: RegisterView, meta: { guest: true } },
 
-    // ── App routes (requires auth) ─────────────────────────────────────────
+    // ── App routes (public read-only, management gated by role) ───────────
     {
       path: '/',
       component: DashboardLayout,
-      meta: { requiresAuth: true },
       children: [
         { path: '',         name: 'dashboard',  component: DashboardView  },
         { path: 'scores',   name: 'all-scores', component: AllScoresView  },
@@ -30,6 +30,12 @@ const router = createRouter({
           path: 'manage',
           name: 'score-management',
           component: ScoreManagementView,
+          meta: { requiresContributor: true },
+        },
+        {
+          path: 'users',
+          name: 'user-management',
+          component: UserManagementView,
           meta: { requiresAdmin: true },
         },
       ],
@@ -48,6 +54,9 @@ router.beforeEach((to) => {
     return { name: 'login' }
   }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
+    return { name: 'dashboard' }
+  }
+  if (to.meta.requiresContributor && !auth.canContribute) {
     return { name: 'dashboard' }
   }
   if (to.meta.guest && auth.isLoggedIn) {

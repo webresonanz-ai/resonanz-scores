@@ -68,6 +68,23 @@ export function getFileExtension(name = '') {
   return name.split('.').pop()?.toLowerCase() || ''
 }
 
+/** Public Google Drive URL for a folder. */
+export function getDriveFolderUrl(folderId) {
+  return `https://drive.google.com/drive/folders/${folderId}`
+}
+
+/** Resolve the parent folder ID of a Drive file (used for older scores). */
+export async function getFolderIdForFile(fileId) {
+  if (!fileId) return ''
+  const token = await getDriveAccessToken()
+  const params = new URLSearchParams({ fields: 'parents', supportsAllDrives: 'true' })
+  const response = await fetch(`${DRIVE_FILES_URL}/${encodeURIComponent(fileId)}?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  const data = await readDriveResponse(response, 'looking up the file folder')
+  return data?.parents?.[0] || ''
+}
+
 export function validateDriveFile(file) {
   const ext = getFileExtension(file.name)
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
@@ -190,7 +207,7 @@ async function getOrCreateFolder(name, parentId, token) {
  * Upload a file under the Genre / Composer / Score folder hierarchy.
  * @param {File} file
  * @param {{ folderId?: string, genre: string, composer: string, scoreTitle: string, onProgress?: (percent: number) => void }} options
- * @returns {Promise<{ id: string, name: string, webViewLink?: string, webContentLink?: string, mimeType?: string, size?: string }>}
+ * @returns {Promise<{ id: string, name: string, webViewLink?: string, webContentLink?: string, mimeType?: string, size?: string, folderId: string }>}
  */
 export async function uploadFileToDrive(
   file,
@@ -232,7 +249,7 @@ export async function uploadFileToDrive(
         try {
           const result = JSON.parse(xhr.responseText)
           if (!result?.id) throw new Error('Google Drive returned an invalid upload response.')
-          resolve(result)
+          resolve({ ...result, folderId: parentId })
         } catch (err) {
           reject(err instanceof Error ? err : new Error('Google Drive returned an invalid upload response.'))
         }

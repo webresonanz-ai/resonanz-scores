@@ -16,7 +16,23 @@
           </div>
           <div class="flex items-center gap-1 shrink-0">
             <button
-              v-if="manage"
+              v-if="canOpenFolder && hasDriveFolder(score)"
+              class="p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-gold hover:bg-luxury-gold/10 transition-all duration-200 active:scale-90 disabled:opacity-60"
+              :disabled="folderLoadingId === score.id"
+              title="Open Drive folder"
+              :aria-label="`Open Google Drive folder for ${score.title}`"
+              @click="openScoreFolder(score)"
+            >
+              <svg v-if="folderLoadingId === score.id" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+              </svg>
+              <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+              </svg>
+            </button>
+            <button
+              v-if="canEditScore(score)"
               class="p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-gold hover:bg-luxury-gold/10 transition-all duration-200 active:scale-90"
               :aria-label="`Edit ${score.title}`"
               @click="emit('edit', score)"
@@ -179,7 +195,23 @@
             <td class="px-5 py-4 text-right">
               <div class="flex items-center justify-end gap-1">
                 <button
-                  v-if="manage"
+                  v-if="canOpenFolder && hasDriveFolder(score)"
+                  class="p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-gold hover:bg-luxury-gold/10 transition-all duration-200 active:scale-90 disabled:opacity-60"
+                  :disabled="folderLoadingId === score.id"
+                  title="Open Drive folder"
+                  :aria-label="`Open Google Drive folder for ${score.title}`"
+                  @click="openScoreFolder(score)"
+                >
+                  <svg v-if="folderLoadingId === score.id" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                  </svg>
+                  <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                  </svg>
+                </button>
+                <button
+                  v-if="canEditScore(score)"
                   class="p-2 rounded-lg text-luxury-warm-gray hover:text-luxury-gold hover:bg-luxury-gold/10 transition-all duration-200 active:scale-90"
                   title="Edit"
                   :aria-label="`Edit ${score.title}`"
@@ -232,13 +264,15 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import ScoreTypeBadge from './ScoreTypeBadge.vue'
 import { useAuthStore } from '@/stores/auth'
+import { getDriveFolderUrl, getFolderIdForFile } from '@/services/drive'
 
-defineProps({
+const props = defineProps({
   scores: { type: Array, required: true },
   manage: { type: Boolean, default: false },
+  canEdit: { type: Function, default: null },
   loading: { type: Boolean, default: false },
 })
 
@@ -247,7 +281,10 @@ const emit = defineEmits(['delete', 'edit'])
 const auth = useAuthStore()
 
 const confirmingId = ref(null)
+const folderLoadingId = ref(null)
 let confirmTimer = null
+
+const canOpenFolder = computed(() => auth.isAdmin || auth.isStaff)
 
 const STATUS = {
   active:   { label: 'Active',   cls: 'bg-green-500/10 text-green-400 border-green-500/20',  dot: 'bg-green-400' },
@@ -258,6 +295,11 @@ const STATUS = {
 function statusLabel(status) { return STATUS[status]?.label ?? status }
 function statusClass(status) { return STATUS[status]?.cls ?? STATUS.archived.cls }
 function statusDot(status)   { return STATUS[status]?.dot ?? STATUS.archived.dot }
+
+function canEditScore(score) {
+  if (props.canEdit) return props.canEdit(score)
+  return props.manage
+}
 
 const GROUP_CLASS = {
   Orchestra: 'bg-luxury-gold/10 text-luxury-gold border-luxury-gold/20',
@@ -272,6 +314,37 @@ function driveFilesFor(score) {
   return score.driveWebViewLink
     ? [{ id: score.driveFileId, name: score.driveFileName, webViewLink: score.driveWebViewLink }]
     : []
+}
+
+function hasDriveFolder(score) {
+  return Boolean(score.driveFolderId) || driveFilesFor(score).length > 0
+}
+
+async function openScoreFolder(score) {
+  if (!canOpenFolder.value) return
+  if (score.driveFolderId) {
+    window.open(getDriveFolderUrl(score.driveFolderId), '_blank', 'noopener')
+    return
+  }
+  const fileId = driveFilesFor(score)[0]?.id
+  if (!fileId) return
+  const win = window.open('about:blank', '_blank')
+  folderLoadingId.value = score.id
+  try {
+    const folderId = await getFolderIdForFile(fileId)
+    if (folderId) {
+      const url = getDriveFolderUrl(folderId)
+      if (win) win.location.href = url
+      else window.open(url, '_blank', 'noopener')
+    } else if (win) {
+      win.close()
+    }
+  } catch (err) {
+    if (win) win.close()
+    console.error('Unable to open the score Drive folder:', err)
+  } finally {
+    folderLoadingId.value = null
+  }
 }
 
 function handleDelete(id) {

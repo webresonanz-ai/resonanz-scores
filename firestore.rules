@@ -36,6 +36,16 @@ service cloud.firestore {
       return isAuth() && callerRole() in ['member', 'admin'];
     }
 
+    // Staff share the score-editing capabilities of members.
+    function isStaff() {
+      return isAuth() && callerRole() == 'staff';
+    }
+
+    // Anyone allowed to create/edit scores (members, staff and admins).
+    function canContribute() {
+      return isAuth() && callerRole() in ['member', 'staff', 'admin'];
+    }
+
     // ─────────────────────────────────────────────────────────────────────
     // Field whitelists
     // ─────────────────────────────────────────────────────────────────────
@@ -55,7 +65,7 @@ service cloud.firestore {
         'title', 'composer', 'arranger', 'genre', 'group', 'type', 'status',
         'location', 'condition', 'fileFormat', 'fileSize',
         'acquiredDate', 'pages', 'notes', 'instruments',
-        'driveFileId', 'driveFileName', 'driveWebViewLink', 'driveFiles',
+        'driveFileId', 'driveFileName', 'driveWebViewLink', 'driveFolderId', 'driveFiles',
         'createdBy', 'createdAt', 'updatedAt'
       ];
     }
@@ -67,7 +77,7 @@ service cloud.firestore {
         'title', 'composer', 'arranger', 'genre', 'group', 'type', 'status',
         'location', 'condition', 'fileFormat', 'fileSize',
         'acquiredDate', 'pages', 'notes', 'instruments',
-        'driveFileId', 'driveFileName', 'driveWebViewLink', 'driveFiles', 'updatedAt'
+        'driveFileId', 'driveFileName', 'driveWebViewLink', 'driveFolderId', 'driveFiles', 'updatedAt'
       ];
     }
 
@@ -124,6 +134,8 @@ service cloud.firestore {
               || (data.driveFileName is string && data.driveFileName.size() <= 300))
           && (!data.keys().hasAny(['driveWebViewLink'])
               || (data.driveWebViewLink is string && data.driveWebViewLink.size() <= 2048))
+          && (!data.keys().hasAny(['driveFolderId'])
+              || (data.driveFolderId is string && data.driveFolderId.size() <= 200))
           && (!data.keys().hasAny(['createdAt'])
               || data.createdAt is timestamp)
           && (!data.keys().hasAny(['updatedAt'])
@@ -173,7 +185,7 @@ service cloud.firestore {
       // but cannot change a user's uid or assign an invalid role.
       allow update: if isAdmin()
                     && request.resource.data.uid == resource.data.uid
-                    && request.resource.data.role in ['guest', 'member', 'admin'];
+                    && request.resource.data.role in ['guest', 'member', 'staff', 'admin'];
 
       // Profile deletion is never allowed from the client.
       allow delete: if false;
@@ -182,11 +194,11 @@ service cloud.firestore {
     // ─────────────────────────────────────────────────────────────────────
     // /config/instruments
     //
-    // Dynamic instrument catalog shared by the whole app. Any signed-in
-    // user can read it; only admins can update it.
+    // Dynamic instrument catalog shared by the whole app. Publicly readable
+    // so the site works without sign-in; only admins can update it.
     // ─────────────────────────────────────────────────────────────────────
     match /config/instruments {
-      allow read: if isAuth();
+      allow read: if true;
 
       allow write: if isAdmin()
                     && request.resource.data.keys().hasOnly(['sections', 'updatedAt', 'updatedBy'])
@@ -202,7 +214,7 @@ service cloud.firestore {
 
     // Genre names are managed dynamically, like instrument names.
     match /config/genres {
-      allow read: if isAuth();
+      allow read: if true;
 
       allow write: if isAdmin()
                     && request.resource.data.keys().hasOnly(['genres', 'updatedAt', 'updatedBy'])
@@ -227,21 +239,22 @@ service cloud.firestore {
     // ─────────────────────────────────────────────────────────────────────
     match /scores/{scoreId} {
 
-      // All authenticated users (including guests) can read scores.
-      allow read: if isAuth();
+      // The site is public: anyone (including signed-out visitors) can read
+      // scores. Writing remains restricted to members, staff and admins.
+      allow read: if true;
 
       // Members and admins can create a score. Ownership is forced to the
       // caller and the document must pass schema validation.
-      allow create: if isMember()
+      allow create: if canContribute()
                     && request.resource.data.keys().hasOnly(scoreKeys())
                     && request.resource.data.keys().hasAll(['title', 'composer', 'group', 'type', 'status', 'createdBy'])
                     && request.resource.data.createdBy == request.auth.uid
                     && validScore(request.resource.data);
 
-      // The original creator (if still a member) or any admin can update a
-      // score. Ownership and creation time are immutable; only whitelisted
+      // The original creator (if still a member/staff) or any admin can update
+      // a score. Ownership and creation time are immutable; only whitelisted
       // fields may change.
-      allow update: if ((isMember() && resource.data.createdBy == request.auth.uid)
+      allow update: if ((canContribute() && resource.data.createdBy == request.auth.uid)
                         || isAdmin())
                     && request.resource.data.keys().hasOnly(scoreKeys())
                     && request.resource.data.createdBy == resource.data.createdBy

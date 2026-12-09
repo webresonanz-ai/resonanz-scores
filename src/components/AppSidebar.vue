@@ -170,6 +170,12 @@ const IconSettings = {
       d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
   </svg>`
 }
+const IconUsers = {
+  template: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+      d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a3 3 0 10-3-3"/>
+  </svg>`
+}
 
 // Nav items (admin item only shown to admins)
 const authStore = useAuthStore()
@@ -180,8 +186,11 @@ const navItems = computed(() => {
     { name: 'hardcopy',   label: 'Hardcopy',   path: '/hardcopy', icon: IconBook },
     { name: 'softcopy',   label: 'Softcopy',   path: '/softcopy', icon: IconFile },
   ]
+  if (authStore.canContribute) {
+    items.push({ name: 'score-management', label: 'Manage Scores', path: '/manage', icon: IconSettings, admin: authStore.isAdmin })
+  }
   if (authStore.isAdmin) {
-    items.push({ name: 'score-management', label: 'Manage Scores', path: '/manage', icon: IconSettings, admin: true })
+    items.push({ name: 'user-management', label: 'User Management', path: '/users', icon: IconUsers, admin: true })
   }
   return items
 })

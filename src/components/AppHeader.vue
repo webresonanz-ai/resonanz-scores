@@ -82,8 +82,20 @@
           ></span>
         </button>
 
+      <!-- Sign in (signed-out visitors) -->
+      <RouterLink
+        v-if="!authStore.isLoggedIn"
+        to="/login"
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl gold-gradient text-luxury-black text-sm font-semibold transition-all duration-200 hover:opacity-90 active:scale-[.98]"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+        </svg>
+        Sign in
+      </RouterLink>
+
       <!-- User menu -->
-      <div class="relative" ref="menuRef">
+      <div v-else class="relative" ref="menuRef">
         <button
           class="flex items-center gap-2 group cursor-pointer p-1 -my-1 -mr-1 rounded-lg hover:bg-white/5 transition-colors duration-200"
           aria-label="Open user menu"

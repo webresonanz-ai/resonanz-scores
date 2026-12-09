@@ -8,8 +8,17 @@
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="font-display text-2xl md:text-3xl font-semibold text-luxury-cream">Score Management</h2>
-          <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-luxury-gold/15 text-luxury-gold border border-luxury-gold/25">
+          <span
+            v-if="auth.isAdmin"
+            class="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-luxury-gold/15 text-luxury-gold border border-luxury-gold/25"
+          >
             Admin
+          </span>
+          <span
+            v-else
+            class="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/25"
+          >
+            Staff
           </span>
         </div>
         <p class="text-luxury-warm-gray mt-1 text-sm">Create, edit and remove sheet music records.</p>
@@ -107,6 +116,7 @@
         :scores="filtered"
         :loading="store.loading"
         manage
+        :can-edit="canEditScore"
         @edit="openEdit"
         @delete="handleDelete"
       />
@@ -187,6 +197,7 @@
                         Genre <span v-if="form.type === 'softcopy'" class="text-luxury-gold">*</span>
                       </label>
                       <button
+                        v-if="auth.isAdmin"
                         type="button"
                         class="inline-flex items-center gap-1 text-xs font-medium text-luxury-gold hover:text-luxury-gold-light transition-colors"
                         @click="showGenreManager = true"
@@ -231,6 +242,7 @@
                       <label :class="labelClass" class="mb-0">Instruments</label>
                       <div class="flex items-center gap-3">
                         <button
+                          v-if="auth.isAdmin"
                           type="button"
                           class="inline-flex items-center gap-1 text-xs font-medium text-luxury-gold hover:text-luxury-gold-light transition-colors"
                           @click="showInstrumentManager = true"
@@ -258,7 +270,7 @@
                         v-if="instrumentsStore.sections.length === 0"
                         class="text-xs text-luxury-warm-gray italic text-center py-2"
                       >
-                        {{ instrumentsStore.loading ? 'Loading instruments…' : 'No instruments yet — use Manage to add or load defaults.' }}
+                        {{ instrumentsStore.loading ? 'Loading instruments…' : auth.isAdmin ? 'No instruments yet — use Manage to add or load defaults.' : 'No instruments configured yet.' }}
                       </p>
                       <div v-for="section in instrumentsStore.sections" :key="section.id">
                         <div class="flex items-center justify-between mb-1.5">
@@ -365,7 +377,16 @@
                               >
                                 Open in Google Drive
                               </a>
-                              <span v-else class="text-xs text-luxury-warm-gray">Uploaded to Drive</span>
+                              <a
+                                v-if="form.driveFolderId && (auth.isAdmin || auth.isStaff)"
+                                :href="getDriveFolderUrl(form.driveFolderId)"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="text-xs text-luxury-gold hover:text-luxury-gold-light underline-offset-2 hover:underline ml-3"
+                              >
+                                Open folder
+                              </a>
+                              <span v-if="!form.driveWebViewLink && !form.driveFolderId" class="text-xs text-luxury-warm-gray">Uploaded to Drive</span>
                             </div>
                           </div>
                           <button
@@ -580,14 +601,16 @@ import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } 
 import { useScoresStore } from '@/stores/scores'
 import { useInstrumentsStore } from '@/stores/instruments'
 import { useGenresStore } from '@/stores/genres'
+import { useAuthStore } from '@/stores/auth'
 import ScoreTable from '@/components/ScoreTable.vue'
 import InstrumentManager from '@/components/InstrumentManager.vue'
 import GenreManager from '@/components/GenreManager.vue'
-import { preloadDriveAuth, uploadFileToDrive, getFileExtension, validateDriveFile } from '@/services/drive'
+import { preloadDriveAuth, uploadFileToDrive, getFileExtension, validateDriveFile, getDriveFolderUrl } from '@/services/drive'
 
 const store = useScoresStore()
 const instrumentsStore = useInstrumentsStore()
 const genresStore = useGenresStore()
+const auth = useAuthStore()
 
 const query        = computed(() => store.searchQuery)
 const typeFilter   = ref('all')
@@ -633,6 +656,7 @@ function emptyForm() {
     title: '', composer: '', arranger: '', genre: '', group: 'Orchestra', type: 'hardcopy', status: 'active',
     location: '', condition: 'good', fileFormat: 'PDF', fileSize: '',
     driveFileId: '', driveFileName: '', driveWebViewLink: '',
+    driveFolderId: '',
     driveFiles: [],
     instruments: [],
     acquiredDate: '', pages: 1, notes: '',
@@ -684,6 +708,7 @@ function openEdit(score) {
     driveFileId: score.driveFileId ?? '',
     driveFileName: score.driveFileName ?? '',
     driveWebViewLink: score.driveWebViewLink ?? '',
+    driveFolderId: score.driveFolderId ?? '',
     driveFiles: Array.isArray(score.driveFiles) && score.driveFiles.length
       ? score.driveFiles.map((file) => ({ ...file }))
       : score.driveFileId || score.driveFileName || score.driveWebViewLink
@@ -818,6 +843,7 @@ async function save() {
     payload.driveFileId = primaryFile?.id || form.driveFileId || ''
     payload.driveFileName = primaryFile?.name || form.driveFileName || ''
     payload.driveWebViewLink = primaryFile?.webViewLink || form.driveWebViewLink || ''
+    payload.driveFolderId = form.driveFolderId || ''
   }
 
   saving.value = true
@@ -855,9 +881,11 @@ async function save() {
           payload.driveFileId = primaryFile?.id || ''
           payload.driveFileName = primaryFile?.name || ''
           payload.driveWebViewLink = primaryFile?.webViewLink || ''
+          payload.driveFolderId = info.folderId || form.driveFolderId || ''
           form.driveFileId = payload.driveFileId
           form.driveFileName = payload.driveFileName
           form.driveWebViewLink = payload.driveWebViewLink
+          form.driveFolderId = payload.driveFolderId
           uploadProgress.value = Math.round(((index + 1) / filesToUpload.length) * 100)
           didUpload = true
         }
@@ -898,6 +926,11 @@ async function handleDelete(id) {
   } catch (err) {
     showToast(err?.message || 'Failed to delete score')
   }
+}
+
+function canEditScore(score) {
+  if (auth.isAdmin) return true
+  return auth.canContribute && score.createdBy === auth.user?.uid
 }
 
 function handleInstrumentRenamed({ oldName, newName }) {
